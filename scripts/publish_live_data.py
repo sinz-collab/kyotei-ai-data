@@ -52,6 +52,63 @@ def repository_is_clean(repo_root: Path) -> bool:
     return not status.stdout.strip()
 
 
+def resolve_timestamp_only_manifest_rebase(repo_root: Path) -> tuple[bool, str]:
+    """Continue a rebase when only manifest.updatedAt conflicts.
+
+    Morning publication and LIVE publication both advance the shared manifest
+    timestamp.  When their otherwise identical manifests meet, retain the
+    newer timestamp instead of leaving every later LIVE commit queued.
+    """
+    while True:
+        conflicts = run(
+            ["git", "diff", "--name-only", "--diff-filter=U"],
+            repo_root,
+        )
+        if conflicts.returncode:
+            return False, conflicts.stderr.strip() or "publisher_conflict_list_failed"
+        conflict_paths = conflicts.stdout.splitlines()
+        if conflict_paths != ["data/manifest.json"]:
+            return False, "publisher_rebase_conflict_not_timestamp_only"
+
+        versions: list[tuple[str, dict]] = []
+        for stage in (":2:data/manifest.json", ":3:data/manifest.json"):
+            shown = run(["git", "show", stage], repo_root)
+            if shown.returncode:
+                return False, shown.stderr.strip() or "publisher_manifest_stage_read_failed"
+            try:
+                payload = json.loads(shown.stdout)
+            except json.JSONDecodeError as exc:
+                return False, f"publisher_manifest_stage_invalid: {exc}"
+            if not isinstance(payload, dict) or not isinstance(payload.get("updatedAt"), str):
+                return False, "publisher_manifest_updated_at_missing"
+            versions.append((shown.stdout, payload))
+
+        left = deepcopy(versions[0][1])
+        right = deepcopy(versions[1][1])
+        left.pop("updatedAt", None)
+        right.pop("updatedAt", None)
+        if left != right:
+            return False, "publisher_manifest_conflict_not_timestamp_only"
+
+        selected_text, _selected = max(
+            versions,
+            key=lambda item: item[1]["updatedAt"],
+        )
+        (repo_root / "data" / "manifest.json").write_text(
+            selected_text,
+            encoding="utf-8",
+        )
+        added = run(["git", "add", "data/manifest.json"], repo_root)
+        if added.returncode:
+            return False, added.stderr.strip() or "publisher_manifest_add_failed"
+        continued = run(
+            ["git", "-c", "core.editor=true", "rebase", "--continue"],
+            repo_root,
+        )
+        if continued.returncode == 0:
+            return True, continued.stdout.strip()
+
+
 def rebase_onto_origin_main(repo_root: Path) -> tuple[bool, str]:
     """Rebase a clean, committed publisher state and abort on any conflict."""
     if not repository_is_clean(repo_root):
@@ -66,13 +123,19 @@ def rebase_onto_origin_main(repo_root: Path) -> tuple[bool, str]:
         return True, rebased.stdout.strip()
 
     conflict_message = (rebased.stdout + rebased.stderr).strip()
+    resolved, resolved_message = resolve_timestamp_only_manifest_rebase(repo_root)
+    if resolved:
+        return True, resolved_message
     aborted = run(["git", "rebase", "--abort"], repo_root)
     if aborted.returncode:
         return False, (
             "publisher_rebase_conflict_and_abort_failed: "
             f"{conflict_message}; {aborted.stderr.strip()}"
         )
-    return False, f"publisher_rebase_conflict_aborted: {conflict_message}"
+    return False, (
+        "publisher_rebase_conflict_aborted: "
+        f"{conflict_message}; {resolved_message}"
+    )
 
 
 def copy_changed_live_files(

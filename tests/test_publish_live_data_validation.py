@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -182,6 +183,74 @@ class StagedJsonValidationTest(unittest.TestCase):
             self.assertIn("publisher_rebase_conflict_aborted", message)
             self.assertFalse((local / ".git" / "rebase-merge").exists())
             self.assertNotIn("<<<<<<<", payload.read_text(encoding="utf-8"))
+            self.assertEqual(
+                subprocess.run(
+                    ["git", "status", "--porcelain"],
+                    cwd=local,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout,
+                "",
+            )
+
+    def test_rebase_keeps_newer_timestamp_when_only_manifest_timestamp_conflicts(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            remote = root / "remote.git"
+            local = root / "local"
+            upstream = root / "upstream"
+            subprocess.run(
+                ["git", "init", "--bare", remote],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            for clone in (local, upstream):
+                subprocess.run(
+                    ["git", "clone", remote, clone],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                self.run_git(clone, "config", "user.name", "test")
+                self.run_git(clone, "config", "user.email", "test@example.com")
+
+            manifest = local / "data" / "manifest.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text(
+                '{"version": 1, "updatedAt": "2026-12-01T18:48:00+09:00", "venues": []}\n',
+                encoding="utf-8",
+            )
+            self.run_git(local, "add", "data/manifest.json")
+            self.run_git(local, "commit", "-m", "base")
+            self.run_git(local, "push", "origin", "HEAD:main")
+            self.run_git(upstream, "fetch", "origin", "main")
+            self.run_git(upstream, "checkout", "-B", "main", "origin/main")
+
+            manifest.write_text(
+                '{"version": 1, "updatedAt": "2026-12-01T19:24:00+09:00", "venues": []}\n',
+                encoding="utf-8",
+            )
+            self.run_git(local, "add", "data/manifest.json")
+            self.run_git(local, "commit", "-m", "live")
+
+            upstream_manifest = upstream / "data" / "manifest.json"
+            upstream_manifest.write_text(
+                '{"version": 1, "updatedAt": "2026-12-01T18:54:00+09:00", "venues": []}\n',
+                encoding="utf-8",
+            )
+            self.run_git(upstream, "add", "data/manifest.json")
+            self.run_git(upstream, "commit", "-m", "morning")
+            self.run_git(upstream, "push", "origin", "HEAD:main")
+
+            succeeded, _message = rebase_onto_origin_main(local)
+
+            self.assertTrue(succeeded)
+            self.assertEqual(
+                json.loads(manifest.read_text(encoding="utf-8"))["updatedAt"],
+                "2026-12-01T19:24:00+09:00",
+            )
             self.assertEqual(
                 subprocess.run(
                     ["git", "status", "--porcelain"],
