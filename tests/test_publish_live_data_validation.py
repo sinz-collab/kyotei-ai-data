@@ -14,6 +14,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from publish_live_data import (
+    generated_publish_paths,
     isolate_invalid_staged_json,
     rebase_onto_origin_main,
     validate_staged_json,
@@ -75,6 +76,17 @@ class StagedJsonValidationTest(unittest.TestCase):
                 text=True,
             ).stdout.splitlines()
             self.assertEqual(staged, [valid.relative_to(root).as_posix()])
+
+    def test_venue_scoped_publish_stages_shared_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            live_root = Path(temporary)
+            (live_root / "2026-12-01" / "wakamatsu").mkdir(parents=True)
+
+            paths = generated_publish_paths(live_root, ["wakamatsu"])
+
+            self.assertEqual(paths[0], "data/manifest.json")
+            self.assertIn("data/venues/wakamatsu", paths)
+            self.assertIn("data/live/2026-12-01/wakamatsu", paths)
 
     def initialized_repo(self, root: Path) -> None:
         self.run_git(root, "init")

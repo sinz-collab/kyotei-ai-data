@@ -160,6 +160,23 @@ def copy_changed_live_files(
     return copied
 
 
+def generated_publish_paths(live_root: Path, selected_venues: list[str]) -> list[str]:
+    if not selected_venues:
+        return ["data/live", "data/venues", "data/manifest.json"]
+
+    # Venue apply scripts also advance the shared manifest timestamp. Leaving
+    # it unstaged makes the worktree dirty after the venue-scoped commit.
+    paths = ["data/manifest.json"]
+    for venue in selected_venues:
+        paths.append(f"data/venues/{venue}")
+        paths.extend(
+            f"data/live/{date_dir.name}/{venue}"
+            for date_dir in live_root.iterdir()
+            if date_dir.is_dir() and (date_dir / venue).is_dir()
+        )
+    return paths
+
+
 def load_json(path: Path) -> dict:
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
@@ -542,17 +559,7 @@ def main() -> int:
             tokoname = {"status": "not_ready", "reason": "venue_scoped_publish", "paths": []}
         # Stage raw live JSON and generated public venue JSON.
         # Venue apply scripts modify data/venues before this publisher runs.
-        if not selected_venues:
-            generated_paths = ("data/live", "data/venues", "data/manifest.json")
-        else:
-            generated_paths = []
-            for venue in selected_venues:
-                generated_paths.append(f"data/venues/{venue}")
-                generated_paths.extend(
-                    f"data/live/{date_dir.name}/{venue}"
-                    for date_dir in live_root.iterdir()
-                    if date_dir.is_dir() and (date_dir / venue).is_dir()
-                )
+        generated_paths = generated_publish_paths(live_root, selected_venues)
         for generated_path in generated_paths:
             candidate = publish_repo / generated_path
             if candidate.exists():
