@@ -10,8 +10,9 @@ from toda_ticket_engine_v5 import (
     marginal_third,
 )
 from toda_sab_engine_v5 import judge_sab
+from toda_course_6m_fusion_v5 import apply_course_6m_win_fusion
 
-ENGINE_ID = "toda_prediction_engine_v6_20260814_marginal_conditional_ticket"
+ENGINE_ID = "toda_prediction_engine_v6_20261203_course6m30"
 MASTER_ID = "Toda_AI_MASTER_v3_1_COMPLETE_ONE_FILE"
 
 CLASS_BONUS = {"A1": 2.25, "A2": 1.20, "B1": 0.0, "B2": -1.15}
@@ -168,6 +169,12 @@ class TodaPredictionEngineV5:
         temperature = _win_temperature(win_raw, scenarios, racers, profiles)
         base_win = exp_softmax(scores, .25 / temperature)
         win, scenario_mix = apply_scenario_mix(base_win, scenarios)
+        win, course_6m_fusion = apply_course_6m_win_fusion(
+            win,
+            racers,
+            context.get("prediction_date") or race.get("date"),
+            stage="morning",
+        )
 
         second_by_head = {}
         third_by_head = {}
@@ -225,6 +232,7 @@ class TodaPredictionEngineV5:
                 next(r for r in racers if int(r["lane"]) == 1), profiles["1"]
             ),
             "scenarioMix": scenario_mix,
+            "course6mFusion": course_6m_fusion,
             "sab": sab,
             "confidence": round(clamp(47 + gap * 2 + (8 if sab == "S" else 3 if sab == "A" else 0), 40, 88)),
             "upsetIndex": upset_index,
@@ -240,6 +248,7 @@ class TodaPredictionEngineV5:
             "sourceSummary": source_summary,
             "logs": logs,
             "modelInputs": {"racers": racers, "profiles": profiles, "baseScores": scores, "expectedEntry": [1, 2, 3, 4, 5, 6]},
-            "probabilityFlow": {"required": True, "baseApplied": True, "baseLabel": "戸田v6事前基礎予想", "realtimeApplied": False, "reviewed": False, "reviewLabel": "直前情報待ち"},
+            "predictionDate": context.get("prediction_date") or race.get("date"),
+            "probabilityFlow": {"required": True, "baseApplied": True, "baseLabel": "戸田v6事前基礎予想", "course6mFusionApplied": True, "course6mFusionStage": "morning", "realtimeApplied": False, "reviewed": False, "reviewLabel": "直前情報待ち"},
             "predictionStage": {"label": "事前予想", "statusText": "戸田v6：統合マスター・選手×コース・決まり手展開連動反映", "badge": "事前", "color": "blue"},
         }

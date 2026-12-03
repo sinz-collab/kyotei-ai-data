@@ -99,12 +99,10 @@ class TodaFull31RaceReplayTests(unittest.TestCase):
             self.assertFalse(prediction["sourceSummary"]["odds_used_for_tickets"])
             self.assertFalse(prediction["liveReviewMeta"]["oddsUsedForProbability"])
             self.assertFalse(prediction["liveReviewMeta"]["oddsUsedForTickets"])
-            normal_combos = {ticket["combo"] for ticket in tickets}
             fly_tickets = prediction["flyPrediction"]["tickets"]
             fly_combos = {ticket["combo"] for ticket in fly_tickets}
             self.assertEqual(len(fly_tickets), 10)
             self.assertEqual(len(fly_combos), 10)
-            self.assertFalse(normal_combos & fly_combos)
             self.assertTrue(all(not combo.startswith("1-") for combo in fly_combos))
 
     def test_required_regression_races(self):

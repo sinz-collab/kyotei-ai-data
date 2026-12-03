@@ -4,6 +4,7 @@ from toda_utils_v5 import LANES, num, clamp, normalize_map
 from toda_ticket_engine_v5 import build_tickets, build_upset_tickets, marginal_second, marginal_third
 from toda_sab_engine_v5 import judge_sab
 from toda_scenario_engine_v5 import apply_scenario_mix, detect_scenarios, inside_profile, attack_profile
+from toda_course_6m_fusion_v5 import apply_course_6m_win_fusion
 
 
 def _rows(doc, key):
@@ -324,6 +325,13 @@ def apply_live_review(prediction, documents):
     consensus_lane = base_leader if base_leader == live_leader else None
     prediction["baseLiveWin"] = deepcopy(adjusted["win"])
     prediction["win"], scenario_mix = apply_scenario_mix(adjusted["win"], scenarios, consensus_lane)
+    prediction["win"], course_6m_fusion = apply_course_6m_win_fusion(
+        prediction["win"],
+        racers,
+        prediction.get("predictionDate") or (documents.get("direct") or {}).get("date"),
+        course_map=course_map,
+        stage="live",
+    )
 
     residual_by_head = _residual_boosts(meta, scenarios)
     prediction["secondByHead"] = _adjust_conditionals(baseline.get("secondByHead"), review, "second", residual_by_head)
@@ -361,6 +369,7 @@ def apply_live_review(prediction, documents):
         }
     prediction["insideBreakdown"] = {"score": round(collapse, 3), "winPenaltyPoints": 0.0, "legacyInsideBreakApplied": False, "lane1Defense": round(meta.get("1", {}).get("defenseScore", 0), 3), "attackers": [{"lane": lane, "headScore": round(score, 3)} for lane, score in attacks]}
     prediction["scenarioMix"] = scenario_mix
+    prediction["course6mFusion"] = course_6m_fusion
     prediction["baseLiveGuard"] = {
         "baseLeader": base_leader,
         "liveLeader": live_leader,
@@ -373,7 +382,7 @@ def apply_live_review(prediction, documents):
     prediction["actualCourseMap"] = {str(k): v for k, v in course_map.items()}
     prediction["liveAttackMeta"] = meta
     prediction["probabilityReviewStatus"] = "reviewed"
-    prediction.setdefault("probabilityFlow", {}).update({"realtimeApplied": True, "reviewed": True, "reviewLabel": "確率補正・合算/回り足・決まり手マッチアップ・相手連動・SAB・買い目再計算済み"})
+    prediction.setdefault("probabilityFlow", {}).update({"course6mFusionApplied": True, "course6mFusionStage": "live", "realtimeApplied": True, "reviewed": True, "reviewLabel": "確率補正・6か月コース別1着率・合算/回り足・決まり手マッチアップ・相手連動・SAB・買い目再計算済み"})
     prediction["predictionStage"] = {"label": "本予想", "statusText": "戸田v6：実進入・展示・合算・回り足・直線・決まり手・攻め連動再計算済み", "badge": "本予想", "color": "green"}
-    prediction["liveReviewMeta"] = {"oddsUsedForProbability": False, "oddsUsedForTickets": False, "oddsRequiredForReview": False, "exhibitionStartUsedAlone": False, "originalExhibitionApplied": bool(original), "sumAndDifferenceApplied": bool(original), "turnApplied": bool(original), "straightApplied": bool(original), "kimariteMatchupApplied": bool(meta), "insideBreakdownApplied": False, "scenarioMixAppliedOnce": True, "entryComparedDirectly": True, "entryChangedDetected": bool(entry_changed), "ticketsRegenerated": True, "headConditionalsRegenerated": True, "publicSecondThirdMarginalized": True}
+    prediction["liveReviewMeta"] = {"oddsUsedForProbability": False, "oddsUsedForTickets": False, "oddsRequiredForReview": False, "exhibitionStartUsedAlone": False, "originalExhibitionApplied": bool(original), "sumAndDifferenceApplied": bool(original), "turnApplied": bool(original), "straightApplied": bool(original), "kimariteMatchupApplied": bool(meta), "insideBreakdownApplied": False, "scenarioMixAppliedOnce": True, "course6mFusionAppliedOnce": True, "entryComparedDirectly": True, "entryChangedDetected": bool(entry_changed), "ticketsRegenerated": True, "headConditionalsRegenerated": True, "publicSecondThirdMarginalized": True}
     return True
