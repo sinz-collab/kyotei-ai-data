@@ -70,7 +70,6 @@ def context_for(payload: dict, race: dict) -> dict:
         "tide_phase": race.get("tide_phase") or tide.get("phase") or tide.get("label"),
         "tide_type": tide.get("tideType") or tide.get("tide_type") or tide.get("type"),
         "event_day": race.get("eventDay") or payload.get("eventDay"),
-        "prediction_date": payload.get("date"),
     }
 
 
