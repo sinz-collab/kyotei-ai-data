@@ -1,0 +1,100 @@
+name: 12月5日朝データ保存済みキャッシュ復旧
+
+on:
+  push:
+    paths:
+      - '.github/workflows/recover-official-artifact-20261205.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: morning-official-publish
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[recover-20261205]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      TARGET_DATE: "2026-12-05"
+    steps:
+      - name: Guard current JST date
+        run: test "$(TZ=Asia/Tokyo date +%F)" = "$TARGET_DATE"
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install existing dependencies
+        run: |
+          python -m pip install beautifulsoup4==4.13.4 lxml==6.0.0 lhafile==0.3.1 catboost==1.2.10 lightgbm==4.6.0 scikit-learn==1.8.0
+      - name: Download failed run cache only
+        uses: actions/download-artifact@v4
+        with:
+          name: morning-official-publication-2026-12-05
+          path: work/recovery-artifact
+          run-id: 47448663039
+          github-token: ${{ github.token }}
+      - name: Verify saved cache and prediction protection
+        run: |
+          test -d work/recovery-artifact/official-morning-cache/20261205
+          python -m unittest tests.test_official_prediction_stages tests.test_official_morning -q
+      - name: Rebuild and publish against current main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          publish() {
+            local stage="$1" attempt base
+            for attempt in 1 2 3 4 5; do
+              test "$(TZ=Asia/Tokyo date +%F)" = "$TARGET_DATE"
+              test -z "$(git status --porcelain --untracked-files=no)"
+              git fetch origin main
+              git checkout --detach origin/main
+              base="$(git rev-parse HEAD)"
+              if [ "$stage" = supplement ]; then
+                # Revalidate only stored cards and BOATERS files; never fetch cards.
+                python automation/official_morning.py --date "$TARGET_DATE" --venues all --races all \
+                  --baseline-root data/venues --output-root work/recovery-stage \
+                  --cache-root work/recovery-artifact/official-morning-cache \
+                  --boaters-root work/recovery-artifact/official-boaters/work/races \
+                  --course-db data/player_course_6m/player_course_6m.sqlite \
+                  --course-class-cache data/player_course_6m/racer_classes.json \
+                  --allow-partial-supplements --cache-only
+                test -n "$(find work/recovery-stage/candidates -name '*.json' -print -quit)"
+                python automation/publish_official_stages.py --date "$TARGET_DATE" --stage supplement \
+                  --candidate-root work/recovery-stage/candidates --report work/recovery-supplement-report.json
+              else
+                python automation/run_official_predictions.py --date "$TARGET_DATE" --stage "$stage" \
+                  | tee "work/recovery-prediction-$stage.json"
+              fi
+              git add data/manifest.json data/morning_report.json data/venues
+              git diff --cached --check
+              if git diff --cached --quiet; then return 0; fi
+              git commit -m "data: recover 2026-12-05 cached $stage"
+              if git push origin HEAD:main; then return 0; fi
+              git fetch origin main
+              test "$(git rev-parse origin/main)" != "$base"
+              sleep "$attempt"
+            done
+            return 1
+          }
+          publish supplement
+          publish official
+      - name: Upload recovery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cached-morning-recovery-20261205
+          path: |
+            work/recovery-stage/report.json
+            work/recovery-supplement-report.json
+            work/recovery-prediction-*.json
+          if-no-files-found: warn
+          retention-days: 7
