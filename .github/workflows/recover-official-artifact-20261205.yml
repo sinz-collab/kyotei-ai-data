@@ -60,7 +60,7 @@ jobs:
               base="$(git rev-parse HEAD)"
               if [ "$stage" = supplement ]; then
                 # Revalidate only stored cards and BOATERS files; never fetch cards.
-                python automation/official_morning.py --date "$TARGET_DATE" --venues all --races all \
+                python automation/official_morning.py --date "$TARGET_DATE" --venues toda,tokoname,biwako,shimonoseki,wakamatsu,ashiya,fukuoka,karatsu,omura --races all \
                   --baseline-root data/venues --output-root work/recovery-stage \
                   --cache-root work/recovery-artifact/official-morning-cache \
                   --boaters-root work/recovery-artifact/official-boaters/work/races \
@@ -71,7 +71,7 @@ jobs:
                 python automation/publish_official_stages.py --date "$TARGET_DATE" --stage supplement \
                   --candidate-root work/recovery-stage/candidates --report work/recovery-supplement-report.json
               else
-                python automation/run_official_predictions.py --date "$TARGET_DATE" --stage "$stage" \
+                python automation/run_official_predictions.py --date "$TARGET_DATE" --stage "${stage#predictions-}" \
                   | tee "work/recovery-prediction-$stage.json"
               fi
               git add data/manifest.json data/morning_report.json data/venues
@@ -87,6 +87,7 @@ jobs:
           }
           publish supplement
           publish official
+          publish predictions-supplement
       - name: Upload recovery report
         if: always()
         uses: actions/upload-artifact@v4
