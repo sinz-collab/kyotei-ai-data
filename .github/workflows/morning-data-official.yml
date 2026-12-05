@@ -113,18 +113,44 @@ jobs:
       - name: Publish complete official venues first
         if: steps.scope.outputs.active == 'true'
         run: |
+          set -euo pipefail
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git pull --rebase origin main
-          python automation/publish_official_stages.py \
-            --date "$TARGET_DATE" --stage official \
-            --candidate-root work/official-stage/candidates \
-            --report work/official-publish-report.json
-          git add data/manifest.json data/morning_report.json data/venues
-          if ! git diff --cached --quiet; then
-            git commit -m "data: publish validated official cards for $TARGET_DATE"
-            git push origin HEAD:main
-          fi
+          publish_with_retry() {
+            local attempt base
+            for attempt in 1 2 3 4 5; do
+              # Only use a clean, disposable Actions checkout. Never force-push.
+              test -z "$(git status --porcelain --untracked-files=no)"
+              git fetch origin main
+              git checkout --detach origin/main
+              base="$(git rev-parse HEAD)"
+              "$@"
+              if git diff --cached --quiet; then
+                return 0
+              fi
+              git commit -m "$publish_message"
+              if git push origin HEAD:main; then
+                return 0
+              fi
+              git fetch origin main
+              if [ "$(git rev-parse origin/main)" = "$base" ]; then
+                echo "Push failed without a remote update; stopping." >&2
+                return 1
+              fi
+              echo "Concurrent publication; rebuilding from latest main ($attempt/5)."
+              if [ "$attempt" -lt 5 ]; then sleep "$attempt"; fi
+            done
+            return 1
+          }
+          publish_message="data: publish validated official cards for $TARGET_DATE"
+          build_publication() {
+            python automation/publish_official_stages.py \
+              --date "$TARGET_DATE" --stage official \
+              --candidate-root work/official-stage/candidates \
+              --report work/official-publish-report.json
+            git add data/manifest.json data/morning_report.json data/venues
+          }
+          publish_with_retry build_publication
       - name: Catch up official results for three-month ST
         if: steps.scope.outputs.active == 'true'
         continue-on-error: true
@@ -155,46 +181,123 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          git pull --rebase origin main
-          python automation/publish_official_course_st_3m.py \
-            --date "$TARGET_DATE" --db work/course-st-3m/results.sqlite --apply \
-            | tee work/official-course-st-3m-report.json
-          git add data/venues
-          if ! git diff --cached --quiet; then
-            git commit -m "data: publish official three-month course ST for $TARGET_DATE"
-            git push origin HEAD:main
-          fi
+          publish_with_retry() {
+            local attempt base
+            for attempt in 1 2 3 4 5; do
+              # Only use a clean, disposable Actions checkout. Never force-push.
+              test -z "$(git status --porcelain --untracked-files=no)"
+              git fetch origin main
+              git checkout --detach origin/main
+              base="$(git rev-parse HEAD)"
+              "$@"
+              if git diff --cached --quiet; then
+                return 0
+              fi
+              git commit -m "$publish_message"
+              if git push origin HEAD:main; then
+                return 0
+              fi
+              git fetch origin main
+              if [ "$(git rev-parse origin/main)" = "$base" ]; then
+                echo "Push failed without a remote update; stopping." >&2
+                return 1
+              fi
+              echo "Concurrent publication; rebuilding from latest main ($attempt/5)."
+              if [ "$attempt" -lt 5 ]; then sleep "$attempt"; fi
+            done
+            return 1
+          }
+          publish_message="data: publish official three-month course ST for $TARGET_DATE"
+          build_publication() {
+            python automation/publish_official_course_st_3m.py \
+              --date "$TARGET_DATE" --db work/course-st-3m/results.sqlite --apply \
+              | tee work/official-course-st-3m-report.json
+            git add data/venues
+          }
+          publish_with_retry build_publication
       - name: Generate missing preliminary predictions from official cards
         if: steps.scope.outputs.active == 'true'
         run: |
-          # Tide is an independent morning domain, absent from official racelist.
-          python automation/restore_morning_tides.py --date "$TARGET_DATE" \
-            | tee work/official-tide-report.json
-          git add data/venues
-          if ! git diff --cached --quiet; then
-            git commit -m "data: restore morning tides for $TARGET_DATE"
-            git push origin HEAD:main
-          fi
-          python automation/run_official_predictions.py --date "$TARGET_DATE" \
-            --course-db work/course-st-3m/results.sqlite \
-            | tee work/official-prediction-report.json
-          git add data/manifest.json data/morning_report.json data/venues
-          if ! git diff --cached --quiet; then
-            git commit -m "data: fill missing official predictions for $TARGET_DATE"
-            git push origin HEAD:main
-          fi
+          set -euo pipefail
+          publish_with_retry() {
+            local attempt base
+            for attempt in 1 2 3 4 5; do
+              # Only use a clean, disposable Actions checkout. Never force-push.
+              test -z "$(git status --porcelain --untracked-files=no)"
+              git fetch origin main
+              git checkout --detach origin/main
+              base="$(git rev-parse HEAD)"
+              "$@"
+              if git diff --cached --quiet; then
+                return 0
+              fi
+              git commit -m "$publish_message"
+              if git push origin HEAD:main; then
+                return 0
+              fi
+              git fetch origin main
+              if [ "$(git rev-parse origin/main)" = "$base" ]; then
+                echo "Push failed without a remote update; stopping." >&2
+                return 1
+              fi
+              echo "Concurrent publication; rebuilding from latest main ($attempt/5)."
+              if [ "$attempt" -lt 5 ]; then sleep "$attempt"; fi
+            done
+            return 1
+          }
+          publish_message="data: restore morning tides for $TARGET_DATE"
+          build_publication() {
+            # Tide is an independent morning domain, absent from official racelist.
+            python automation/restore_morning_tides.py --date "$TARGET_DATE" \
+              | tee work/official-tide-report.json
+            git add data/venues
+          }
+          publish_with_retry build_publication
+          publish_message="data: fill missing official predictions for $TARGET_DATE"
+          build_publication() {
+            python automation/run_official_predictions.py --date "$TARGET_DATE" \
+              --course-db work/course-st-3m/results.sqlite \
+              | tee work/official-prediction-report.json
+            git add data/manifest.json data/morning_report.json data/venues
+          }
+          publish_with_retry build_publication
       - name: Restore native Tokoname morning predictions
         if: steps.scope.outputs.active == 'true'
         run: |
           set -euo pipefail
-          git pull --rebase origin main
-          python automation/recover_tokoname_morning.py --date "$TARGET_DATE" \
-            | tee work/tokoname-prediction-report.json
-          git add data/manifest.json data/morning_report.json data/venues/tokoname
-          if ! git diff --cached --quiet; then
-            git commit -m "data: publish native Tokoname morning predictions for $TARGET_DATE"
-            git push origin HEAD:main
-          fi
+          publish_with_retry() {
+            local attempt base
+            for attempt in 1 2 3 4 5; do
+              # Only use a clean, disposable Actions checkout. Never force-push.
+              test -z "$(git status --porcelain --untracked-files=no)"
+              git fetch origin main
+              git checkout --detach origin/main
+              base="$(git rev-parse HEAD)"
+              "$@"
+              if git diff --cached --quiet; then
+                return 0
+              fi
+              git commit -m "$publish_message"
+              if git push origin HEAD:main; then
+                return 0
+              fi
+              git fetch origin main
+              if [ "$(git rev-parse origin/main)" = "$base" ]; then
+                echo "Push failed without a remote update; stopping." >&2
+                return 1
+              fi
+              echo "Concurrent publication; rebuilding from latest main ($attempt/5)."
+              if [ "$attempt" -lt 5 ]; then sleep "$attempt"; fi
+            done
+            return 1
+          }
+          publish_message="data: publish native Tokoname morning predictions for $TARGET_DATE"
+          build_publication() {
+            python automation/recover_tokoname_morning.py --date "$TARGET_DATE" \
+              | tee work/tokoname-prediction-report.json
+            git add data/manifest.json data/morning_report.json data/venues/tokoname
+          }
+          publish_with_retry build_publication
       - name: Configure pinned VPS SSH host
         if: steps.scope.outputs.active == 'true' && github.event_name != 'workflow_run'
         id: vps_setup
@@ -275,27 +378,80 @@ jobs:
       - name: Publish individually validated BOATERS fields
         if: steps.supplement.outcome == 'success'
         run: |
-          git pull --rebase origin main
-          python automation/publish_official_stages.py \
-            --date "$TARGET_DATE" --stage supplement \
-            --candidate-root work/supplement-stage/candidates \
-            --report work/supplement-publish-report.json
-          git add data/manifest.json data/morning_report.json data/venues
-          if ! git diff --cached --quiet; then
-            git commit -m "data: add validated BOATERS fields for $TARGET_DATE"
-            git push origin HEAD:main
-          fi
+          set -euo pipefail
+          publish_with_retry() {
+            local attempt base
+            for attempt in 1 2 3 4 5; do
+              # Only use a clean, disposable Actions checkout. Never force-push.
+              test -z "$(git status --porcelain --untracked-files=no)"
+              git fetch origin main
+              git checkout --detach origin/main
+              base="$(git rev-parse HEAD)"
+              "$@"
+              if git diff --cached --quiet; then
+                return 0
+              fi
+              git commit -m "$publish_message"
+              if git push origin HEAD:main; then
+                return 0
+              fi
+              git fetch origin main
+              if [ "$(git rev-parse origin/main)" = "$base" ]; then
+                echo "Push failed without a remote update; stopping." >&2
+                return 1
+              fi
+              echo "Concurrent publication; rebuilding from latest main ($attempt/5)."
+              if [ "$attempt" -lt 5 ]; then sleep "$attempt"; fi
+            done
+            return 1
+          }
+          publish_message="data: add validated BOATERS fields for $TARGET_DATE"
+          build_publication() {
+            python automation/publish_official_stages.py \
+              --date "$TARGET_DATE" --stage supplement \
+              --candidate-root work/supplement-stage/candidates \
+              --report work/supplement-publish-report.json
+            git add data/manifest.json data/morning_report.json data/venues
+          }
+          publish_with_retry build_publication
       - name: Fill remaining predictions after BOATERS validation
         if: steps.supplement.outcome == 'success'
         run: |
-          python automation/run_official_predictions.py --date "$TARGET_DATE" --stage supplement \
-            --course-db work/course-st-3m/results.sqlite \
-            | tee work/supplement-prediction-report.json
-          git add data/manifest.json data/morning_report.json data/venues
-          if ! git diff --cached --quiet; then
-            git commit -m "data: fill predictions after supplement for $TARGET_DATE"
-            git push origin HEAD:main
-          fi
+          set -euo pipefail
+          publish_with_retry() {
+            local attempt base
+            for attempt in 1 2 3 4 5; do
+              # Only use a clean, disposable Actions checkout. Never force-push.
+              test -z "$(git status --porcelain --untracked-files=no)"
+              git fetch origin main
+              git checkout --detach origin/main
+              base="$(git rev-parse HEAD)"
+              "$@"
+              if git diff --cached --quiet; then
+                return 0
+              fi
+              git commit -m "$publish_message"
+              if git push origin HEAD:main; then
+                return 0
+              fi
+              git fetch origin main
+              if [ "$(git rev-parse origin/main)" = "$base" ]; then
+                echo "Push failed without a remote update; stopping." >&2
+                return 1
+              fi
+              echo "Concurrent publication; rebuilding from latest main ($attempt/5)."
+              if [ "$attempt" -lt 5 ]; then sleep "$attempt"; fi
+            done
+            return 1
+          }
+          publish_message="data: fill predictions after supplement for $TARGET_DATE"
+          build_publication() {
+            python automation/run_official_predictions.py --date "$TARGET_DATE" --stage supplement \
+              --course-db work/course-st-3m/results.sqlite \
+              | tee work/supplement-prediction-report.json
+            git add data/manifest.json data/morning_report.json data/venues
+          }
+          publish_with_retry build_publication
       - name: Upload publication diagnostics
         if: always()
         uses: actions/upload-artifact@v4
