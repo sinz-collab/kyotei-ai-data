@@ -122,7 +122,7 @@ class TestIndependentOmuraAttack(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "omura_only"):
             evaluate_omura_attack(data, race)
 
-    def test_site_attachment_does_not_change_existing_engine_fields(self) -> None:
+    def test_incomplete_attack_attachment_falls_back_to_existing_engine_fields(self) -> None:
         engine_result = {
             "probabilities": {"boats": [
                 {"lane": lane, "win_percent": 100 / 6, "second_percent": 100 / 6,
@@ -140,7 +140,10 @@ class TestIndependentOmuraAttack(unittest.TestCase):
         }
         before = apply_omura.site_prediction(deepcopy(engine_result))
         attached = apply_omura.site_prediction(deepcopy(engine_result), {"headFlyProbability": 31.2})
-        self.assertEqual({k: v for k, v in attached.items() if k != "omuraAttack"}, before)
+        preserved = ("win", "second", "third", "top3", "sab", "ai", "aiUpset", "tickets")
+        for key in preserved:
+            self.assertEqual(attached[key], before[key])
+        self.assertEqual(attached["omuraProbabilityFusion"]["status"], "fallback_legacy")
 
     def test_attack_only_backfill_preserves_every_existing_field(self) -> None:
         data, first_race = payload()

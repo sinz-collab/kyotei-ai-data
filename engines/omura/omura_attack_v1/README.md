@@ -1,9 +1,11 @@
 # Omura independent attack evaluator v1
 
-`omura_attack_v1` runs beside the existing Omura v1.9 engine. Its result is
-attached only as `prediction.omuraAttack`; it is never passed into the normal
-10 tickets, fly tickets, boat-order probabilities, SAB, scenarios, or another
-venue.
+`omura_attack_v1` runs beside the existing Omura v1.9 engine. For Omura only,
+its head-fly and complete-fly probabilities are fused at a fixed 20% into the
+three probability-mass groups produced from all 120 trifecta orders. Group
+internal ratios are preserved. SAB and scenarios are not recalculated, and no
+odds or attacker bonus is used. `OMURA_PROBABILITY_FUSION_ENABLED=0` restores
+the legacy probability and ticket output immediately.
 
 The evaluator uses the actual entry permutation and emits all 15 unordered
 pairs across six boats. Lanes 2–6 are attack candidates. For each candidate it

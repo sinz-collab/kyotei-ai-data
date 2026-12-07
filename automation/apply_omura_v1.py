@@ -3,12 +3,15 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import sys
 import unicodedata
 from copy import deepcopy
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -615,10 +618,19 @@ def site_prediction(
         "oddsUsedForPrediction": False,
     }
     if attack_evaluation is not None:
-        # Independent output only: do not feed it into probabilities, tickets,
-        # SAB, scenarios or the existing attack field.
         prediction["omuraAttack"] = public_attack_evaluation(attack_evaluation)
-    return prediction
+    from omura_probability_fusion import fuse_omura_prediction
+
+    if os.environ.get("OMURA_PROBABILITY_FUSION_ENABLED", "1").strip().lower() in {
+        "0", "false", "off", "no",
+    }:
+        prediction["omuraProbabilityFusion"] = {
+            "status": "disabled_legacy",
+            "modelVersion": "omura_attack_probability_fusion_v1_20261207",
+            "fusionRate": 0.2,
+        }
+        return prediction
+    return fuse_omura_prediction(prediction, prediction.get("omuraAttack"))
 
 
 def independent_attack_evaluation(
@@ -631,6 +643,18 @@ def independent_attack_evaluation(
     from omura_attack import evaluate_omura_attack
 
     return evaluate_omura_attack(payload, race, stage=stage)
+
+
+def optional_attack_evaluation(
+    payload: dict[str, Any],
+    race: dict[str, Any],
+    stage: str,
+) -> dict[str, Any] | None:
+    """Attack input is optional; fusion falls back to the legacy prediction."""
+    try:
+        return independent_attack_evaluation(payload, race, stage)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
 
 
 def public_attack_evaluation(evaluation: dict[str, Any]) -> dict[str, Any]:
@@ -856,7 +880,7 @@ def apply_omura_live_race(
     engine = OmuraPredictionEngine(MASTER_DIR, CONFIG_PATH)
     player_index = load_player_index()
     result = engine.predict(build_engine_input(candidate, race, player_index))
-    attack_evaluation = independent_attack_evaluation(candidate, race, "final")
+    attack_evaluation = optional_attack_evaluation(candidate, race, "final")
     prediction = mark_final_prediction(site_prediction(result, attack_evaluation))
     if documents["original_exhibition"].get("status") == "partial":
         prediction["sourceSummary"]["originalExhibitionFallback"] = "measured_straight_turn_ranks"
@@ -924,7 +948,7 @@ def apply_omura_v1(
         try:
             engine_input = build_engine_input(payload, race, player_index)
             result = engine.predict(engine_input)
-            attack_evaluation = independent_attack_evaluation(payload, race, "morning")
+            attack_evaluation = optional_attack_evaluation(payload, race, "morning")
             prediction = site_prediction(result, attack_evaluation)
             if not prediction_complete(prediction):
                 raise RuntimeError("prediction_output_incomplete")
@@ -963,6 +987,61 @@ def apply_omura_v1(
     return payload
 
 
+def apply_fusion_to_open_races(
+    payload: dict[str, Any],
+    target_date: str,
+    *,
+    now: datetime | None = None,
+) -> tuple[dict[str, Any], list[int]]:
+    """Fuse saved predictions only where the Omura deadline has not passed."""
+    validate_payload(payload, target_date)
+    current = now or datetime.now(ZoneInfo("Asia/Tokyo"))
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=ZoneInfo("Asia/Tokyo"))
+    current = current.astimezone(ZoneInfo("Asia/Tokyo"))
+    if current.strftime("%Y-%m-%d") != target_date:
+        return deepcopy(payload), []
+
+    candidate = deepcopy(payload)
+    predictions = candidate.get("preds") or {}
+    updated: list[int] = []
+    for race in candidate.get("races") or []:
+        race_no = safe_int(race.get("race"))
+        deadline = str(race.get("deadline") or "")
+        if not re.fullmatch(r"\d{2}:\d{2}", deadline):
+            continue
+        deadline_at = datetime.strptime(
+            f"{target_date} {deadline}", "%Y-%m-%d %H:%M"
+        ).replace(tzinfo=ZoneInfo("Asia/Tokyo"))
+        if current >= deadline_at:
+            continue
+        changed = False
+        for key in ("predictionPre", "predictionFinal", "prediction"):
+            prediction = race.get(key)
+            if not isinstance(prediction, dict):
+                continue
+            fused = site_prediction_from_saved(prediction)
+            if fused.get("omuraProbabilityFusion", {}).get("status") == "applied":
+                race[key] = fused
+                changed = True
+        if changed:
+            predictions[str(race_no)] = deepcopy(race["prediction"])
+            updated.append(race_no)
+    candidate["preds"] = predictions
+    return candidate, updated
+
+
+def site_prediction_from_saved(prediction: dict[str, Any]) -> dict[str, Any]:
+    """Apply only the fusion step to an already generated public prediction."""
+    from omura_probability_fusion import fuse_omura_prediction
+
+    if os.environ.get("OMURA_PROBABILITY_FUSION_ENABLED", "1").strip().lower() in {
+        "0", "false", "off", "no",
+    }:
+        return deepcopy(prediction)
+    return fuse_omura_prediction(prediction, prediction.get("omuraAttack"))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--date", required=True, help="YYYY-MM-DD")
@@ -984,6 +1063,11 @@ def main() -> int:
         action="store_true",
         help="Attach the independent Omura attack evaluation without recalculating existing predictions.",
     )
+    parser.add_argument(
+        "--fusion-open-only",
+        action="store_true",
+        help="Apply the 20% fusion only to saved races whose deadline is still open.",
+    )
     args = parser.parse_args()
 
     date_dir = args.date.replace("-", "")
@@ -999,7 +1083,10 @@ def main() -> int:
         return 0
 
     payload = json.loads(dated_path.read_text(encoding="utf-8"))
-    if args.attack_only:
+    updated_races: list[int] = []
+    if args.fusion_open_only:
+        payload, updated_races = apply_fusion_to_open_races(payload, args.date)
+    elif args.attack_only:
         payload = apply_omura_attack_only(payload, args.date)
     elif args.stage == "final":
         if args.race not in range(1, 13):
@@ -1053,6 +1140,8 @@ def main() -> int:
         "race": args.race,
         "raceCount": len(payload["preds"]),
         "attackOnly": args.attack_only,
+        "fusionOpenOnly": args.fusion_open_only,
+        "updatedRaces": updated_races,
         "datedPath": str(dated_path),
         "latestPath": str(latest_path),
     }
