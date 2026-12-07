@@ -787,6 +787,48 @@ def mark_final_prediction(prediction: dict[str, Any]) -> dict[str, Any]:
     return prediction
 
 
+def attach_probability_review(
+    prediction: dict[str, Any],
+    preliminary: dict[str, Any],
+) -> dict[str, Any]:
+    """Attach display-only before/after rows without changing either probability set."""
+    review: dict[str, dict[str, float]] = {}
+    for lane in range(1, 7):
+        lane_key = str(lane)
+        row: dict[str, float] = {}
+        for position in ("win", "second", "third"):
+            suffix = position[0].upper() + position[1:]
+            before_map = (
+                (preliminary.get("probabilities") or {}).get(position)
+                or preliminary.get(position)
+                or {}
+            )
+            after_map = (
+                (prediction.get("probabilities") or {}).get(position)
+                or prediction.get(position)
+                or {}
+            )
+            before = float(before_map.get(lane_key, before_map.get(lane)))
+            after = float(after_map.get(lane_key, after_map.get(lane)))
+            row[position] = after
+            row[f"morning{suffix}"] = before
+            row[f"delta{suffix}"] = round(after - before, 1)
+        review[lane_key] = row
+
+    prediction["probabilityReview"] = review
+    prediction["probabilityReviewStatus"] = "reviewed"
+    prediction["probabilityFlow"].update(
+        {
+            "reviewed": True,
+            "adjustedRequired": True,
+            "baseLabel": "直前前エンジン予想",
+            "realtimeLabel": "展示・スリット・直前反映",
+            "reviewLabel": "再精査後の調整数字",
+        }
+    )
+    return prediction
+
+
 def apply_omura_live_race(
     payload: dict[str, Any],
     target_date: str,
@@ -825,6 +867,8 @@ def apply_omura_live_race(
         raise RuntimeError("prediction_output_incomplete")
 
     previous = deepcopy(race.get("prediction"))
+    if isinstance(previous, dict):
+        attach_probability_review(prediction, previous)
     if isinstance(previous, dict) and "predictionPre" not in race:
         race["predictionPre"] = previous
     race["predictionFinal"] = deepcopy(prediction)

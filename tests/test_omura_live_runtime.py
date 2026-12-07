@@ -210,6 +210,22 @@ class TestOmuraLivePrediction(unittest.TestCase):
         self.assertEqual(final["omuraAttack"]["stage"], "final")
         self.assertEqual(final["omuraAttack"]["pairComparisonCount"], 15)
         self.assertTrue(final["probabilityFlow"]["realtimeApplied"])
+        self.assertTrue(final["probabilityFlow"]["reviewed"])
+        self.assertEqual(final["probabilityReviewStatus"], "reviewed")
+        for lane in range(1, 7):
+            lane_key = str(lane)
+            review = final["probabilityReview"][lane_key]
+            for position in ("win", "second", "third"):
+                suffix = position[0].upper() + position[1:]
+                self.assertEqual(review[position], final[position][lane_key])
+                self.assertEqual(
+                    review[f"morning{suffix}"],
+                    before["races"][0]["prediction"]["probabilities"][position][lane_key],
+                )
+                self.assertAlmostEqual(
+                    review[f"delta{suffix}"],
+                    round(review[position] - review[f"morning{suffix}"], 1),
+                )
         self.assertFalse(final["oddsUsedForPrediction"])
         self.assertEqual(updated["races"][1], before["races"][1])
         self.assertEqual(updated["preds"]["2"], before["preds"]["2"])
