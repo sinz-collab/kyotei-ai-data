@@ -1066,7 +1066,7 @@ def main() -> int:
     parser.add_argument(
         "--fusion-open-only",
         action="store_true",
-        help="Apply the 20% fusion only to saved races whose deadline is still open.",
+        help="Apply the fixed 20 percent fusion only to saved races whose deadline is still open.",
     )
     args = parser.parse_args()
 
