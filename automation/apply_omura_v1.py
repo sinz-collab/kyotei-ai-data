@@ -16,6 +16,7 @@ ENGINE_ROOT = REPO_ROOT / "engines" / "omura" / "omura_engine_v1_2"
 ENGINE_SRC = ENGINE_ROOT / "src"
 MASTER_DIR = ENGINE_ROOT / "master_db"
 CONFIG_PATH = ENGINE_ROOT / "config" / "engine_config.json"
+ATTACK_ROOT = REPO_ROOT / "engines" / "omura" / "omura_attack_v1"
 
 ENGINE_ID = "omura_engine_v1_9_production"
 ENGINE_VERSION = "1.9"
@@ -525,7 +526,10 @@ def ticket_row(item: dict[str, Any], role: str) -> dict[str, Any]:
     }
 
 
-def site_prediction(result: dict[str, Any]) -> dict[str, Any]:
+def site_prediction(
+    result: dict[str, Any],
+    attack_evaluation: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     rows = result["probabilities"]["boats"]
     win = {str(row["lane"]): round(float(row["win_percent"]), 2) for row in rows}
     second = {
@@ -561,7 +565,7 @@ def site_prediction(result: dict[str, Any]) -> dict[str, Any]:
     primary = scenario.get("primary") or ""
     scenario_probabilities = scenario.get("probabilities") or {}
 
-    return {
+    prediction = {
         "status": "complete",
         "engine": ENGINE_ID,
         "engineVersion": ENGINE_VERSION,
@@ -610,6 +614,119 @@ def site_prediction(result: dict[str, Any]) -> dict[str, Any]:
         "odds": {},
         "oddsUsedForPrediction": False,
     }
+    if attack_evaluation is not None:
+        # Independent output only: do not feed it into probabilities, tickets,
+        # SAB, scenarios or the existing attack field.
+        prediction["omuraAttack"] = public_attack_evaluation(attack_evaluation)
+    return prediction
+
+
+def independent_attack_evaluation(
+    payload: dict[str, Any],
+    race: dict[str, Any],
+    stage: str,
+) -> dict[str, Any]:
+    if str(ATTACK_ROOT) not in sys.path:
+        sys.path.insert(0, str(ATTACK_ROOT))
+    from omura_attack import evaluate_omura_attack
+
+    return evaluate_omura_attack(payload, race, stage=stage)
+
+
+def public_attack_evaluation(evaluation: dict[str, Any]) -> dict[str, Any]:
+    """Keep the public JSON limited to fields used by the requested display."""
+    keys = (
+        "status", "stage", "modelVersion", "scope", "estimateStatus",
+        "headFlyProbability", "completeFlyProbability", "primaryAttacker",
+        "linkedAttacker", "primaryAttackType", "lane1Defense",
+        "lane1Survival", "entryOrder", "pairComparisonCount",
+        "conditionStatus",
+    )
+    public = {key: deepcopy(evaluation.get(key)) for key in keys}
+    boat_keys = (
+        "lane", "entryCourse", "attack", "wall", "breakthrough", "linkage",
+        "attackType",
+    )
+    public["boats"] = [
+        {key: deepcopy(boat.get(key)) for key in boat_keys}
+        for boat in evaluation.get("boats") or []
+        if safe_int(boat.get("lane")) in range(2, 7)
+    ]
+    correction = evaluation.get("lastMinuteCorrection") or {}
+    public["lastMinuteCorrection"] = {
+        key: deepcopy(correction.get(key))
+        for key in ("status", "coefficientStatus", "confirmedCoefficientUsed")
+    }
+    return public
+
+
+def _without_omura_attack(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: _without_omura_attack(item)
+            for key, item in value.items()
+            if key != "omuraAttack"
+        }
+    if isinstance(value, list):
+        return [_without_omura_attack(item) for item in value]
+    return value
+
+
+def _morning_attack_race(race: dict[str, Any]) -> dict[str, Any]:
+    candidate = deepcopy(race)
+    candidate.pop("live", None)
+    for racer in candidate.get("racers") or candidate.get("entries") or []:
+        racer.pop("exhibition", None)
+        racer.pop("tilt", None)
+    return candidate
+
+
+def apply_omura_attack_only(
+    payload: dict[str, Any],
+    target_date: str,
+) -> dict[str, Any]:
+    """Attach only omuraAttack while byte-equivalent data stays unchanged logically."""
+    validate_payload(payload, target_date)
+    candidate = deepcopy(payload)
+    before = _without_omura_attack(candidate)
+    predictions = candidate.get("preds") or {}
+
+    for race in candidate["races"]:
+        race_no = safe_int(race.get("race"))
+        morning = public_attack_evaluation(
+            independent_attack_evaluation(
+                candidate,
+                _morning_attack_race(race),
+                "morning",
+            )
+        )
+        final = None
+        if isinstance(race.get("predictionFinal"), dict) or race.get("live"):
+            final = public_attack_evaluation(
+                independent_attack_evaluation(candidate, race, "final")
+            )
+
+        if isinstance(race.get("predictionPre"), dict):
+            race["predictionPre"]["omuraAttack"] = deepcopy(morning)
+        if isinstance(race.get("predictionFinal"), dict) and final is not None:
+            race["predictionFinal"]["omuraAttack"] = deepcopy(final)
+
+        current = race.get("prediction")
+        if isinstance(current, dict):
+            is_final = (
+                current.get("phase") == "final"
+                or current.get("finalPredictionStatus") == "complete"
+                or (current.get("predictionStage") or {}).get("label") == "本予想"
+            )
+            current["omuraAttack"] = deepcopy(final if is_final and final else morning)
+        if isinstance(predictions.get(str(race_no)), dict):
+            predictions[str(race_no)]["omuraAttack"] = deepcopy(
+                (race.get("prediction") or {}).get("omuraAttack", morning)
+            )
+
+    if _without_omura_attack(candidate) != before:
+        raise RuntimeError("attack_only_changed_existing_prediction_data")
+    return candidate
 
 
 def prediction_complete(prediction: dict[str, Any]) -> bool:
@@ -697,7 +814,8 @@ def apply_omura_live_race(
     engine = OmuraPredictionEngine(MASTER_DIR, CONFIG_PATH)
     player_index = load_player_index()
     result = engine.predict(build_engine_input(candidate, race, player_index))
-    prediction = mark_final_prediction(site_prediction(result))
+    attack_evaluation = independent_attack_evaluation(candidate, race, "final")
+    prediction = mark_final_prediction(site_prediction(result, attack_evaluation))
     if documents["original_exhibition"].get("status") == "partial":
         prediction["sourceSummary"]["originalExhibitionFallback"] = "measured_straight_turn_ranks"
         prediction["predictionStage"]["statusText"] = (
@@ -760,7 +878,8 @@ def apply_omura_v1(
         try:
             engine_input = build_engine_input(payload, race, player_index)
             result = engine.predict(engine_input)
-            prediction = site_prediction(result)
+            attack_evaluation = independent_attack_evaluation(payload, race, "morning")
+            prediction = site_prediction(result, attack_evaluation)
             if not prediction_complete(prediction):
                 raise RuntimeError("prediction_output_incomplete")
             predictions[str(race_no)] = prediction
@@ -814,6 +933,11 @@ def main() -> int:
         action="store_true",
         help="Fail when Omura JSON does not exist instead of skipping.",
     )
+    parser.add_argument(
+        "--attack-only",
+        action="store_true",
+        help="Attach the independent Omura attack evaluation without recalculating existing predictions.",
+    )
     args = parser.parse_args()
 
     date_dir = args.date.replace("-", "")
@@ -829,7 +953,9 @@ def main() -> int:
         return 0
 
     payload = json.loads(dated_path.read_text(encoding="utf-8"))
-    if args.stage == "final":
+    if args.attack_only:
+        payload = apply_omura_attack_only(payload, args.date)
+    elif args.stage == "final":
         if args.race not in range(1, 13):
             raise ValueError("final_stage_requires_race_1_to_12")
         race_dir = args.live_root or (
@@ -880,6 +1006,7 @@ def main() -> int:
         "stage": args.stage,
         "race": args.race,
         "raceCount": len(payload["preds"]),
+        "attackOnly": args.attack_only,
         "datedPath": str(dated_path),
         "latestPath": str(latest_path),
     }

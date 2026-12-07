@@ -50,12 +50,19 @@ class TestOmuraLiveFetchConnection(unittest.TestCase):
 
     def test_all_three_complete_runs_final_prediction_once(self) -> None:
         create = mock.AsyncMock(return_value=FakeProcess())
-        with mock.patch.object(asyncio, "create_subprocess_exec", create):
-            asyncio.run(
-                live_fetch_once.apply_omura_live_prediction(
-                    self.target, Path("race"), fetch_result(), self.logger
+        with tempfile.TemporaryDirectory() as temporary:
+            race_dir = Path(temporary)
+            for name in ("direct", "exhibition", "original_exhibition"):
+                (race_dir / f"{name}.json").write_text(
+                    json.dumps({"complete": True, "status": "complete"}),
+                    encoding="utf-8",
                 )
-            )
+            with mock.patch.object(asyncio, "create_subprocess_exec", create):
+                asyncio.run(
+                    live_fetch_once.apply_omura_live_prediction(
+                        self.target, race_dir, fetch_result(), self.logger
+                    )
+                )
         create.assert_awaited_once()
         arguments = create.await_args.args
         self.assertIn("--stage", arguments)
@@ -200,6 +207,8 @@ class TestOmuraLivePrediction(unittest.TestCase):
         final = updated["races"][0]["prediction"]
         self.assertEqual(final["predictionStage"]["label"], "本予想")
         self.assertEqual(final["phase"], "final")
+        self.assertEqual(final["omuraAttack"]["stage"], "final")
+        self.assertEqual(final["omuraAttack"]["pairComparisonCount"], 15)
         self.assertTrue(final["probabilityFlow"]["realtimeApplied"])
         self.assertFalse(final["oddsUsedForPrediction"])
         self.assertEqual(updated["races"][1], before["races"][1])
