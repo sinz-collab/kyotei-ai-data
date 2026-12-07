@@ -229,6 +229,14 @@ class TestOmuraLivePrediction(unittest.TestCase):
         self.assertFalse(final["oddsUsedForPrediction"])
         self.assertEqual(updated["races"][1], before["races"][1])
         self.assertEqual(updated["preds"]["2"], before["preds"]["2"])
+        refreshed, refreshed_changed = omura.apply_omura_live_race(
+            updated, "2026-09-03", 1, live
+        )
+        self.assertTrue(refreshed_changed)
+        self.assertEqual(
+            refreshed["races"][0]["predictionFinal"]["probabilityReview"]["1"]["morningWin"],
+            before["races"][0]["prediction"]["probabilities"]["win"]["1"],
+        )
 
 
 if __name__ == "__main__":

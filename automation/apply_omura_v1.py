@@ -867,8 +867,10 @@ def apply_omura_live_race(
         raise RuntimeError("prediction_output_incomplete")
 
     previous = deepcopy(race.get("prediction"))
-    if isinstance(previous, dict):
-        attach_probability_review(prediction, previous)
+    preliminary = deepcopy(race.get("predictionPre"))
+    review_baseline = preliminary if isinstance(preliminary, dict) else previous
+    if isinstance(review_baseline, dict):
+        attach_probability_review(prediction, review_baseline)
     if isinstance(previous, dict) and "predictionPre" not in race:
         race["predictionPre"] = previous
     race["predictionFinal"] = deepcopy(prediction)
