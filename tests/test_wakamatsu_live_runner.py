@@ -77,11 +77,14 @@ class WakamatsuLiveRunnerTest(unittest.TestCase):
                 )
             )
 
-        launch.assert_called_once()
-        command = launch.call_args.args
+        self.assertEqual(launch.call_count, 2)
+        command = launch.call_args_list[0].args
         self.assertTrue(command[1].endswith("run_wakamatsu_v2_3_live.py"))
         self.assertEqual(command[2:4], ("--date", "2026-08-25"))
         self.assertNotIn("odds", command)
+        production_command = launch.call_args_list[1].args
+        self.assertTrue(production_command[1].endswith("run_wakamatsu_fly_v1_shadow.py"))
+        self.assertIn("--publish", production_command)
 
     def test_v3_staging_hook_runs_after_existing_live_runner_only_when_enabled(self):
         class FakeProcess:
@@ -99,17 +102,77 @@ class WakamatsuLiveRunnerTest(unittest.TestCase):
         }
         logger = unittest.mock.Mock()
         with patch.dict(os.environ, {"WAKAMATSU_V3_STAGING_OUTPUT_ROOT": "staging/data"}), patch(
-            "asyncio.create_subprocess_exec", side_effect=[FakeProcess(), FakeProcess()]
+            "asyncio.create_subprocess_exec", side_effect=[FakeProcess(), FakeProcess(), FakeProcess()]
         ) as launch:
             asyncio.run(apply_wakamatsu_live_prediction(target, complete, logger))
 
-        self.assertEqual(launch.call_count, 2)
+        self.assertEqual(launch.call_count, 3)
         existing_command = launch.call_args_list[0].args
-        staging_command = launch.call_args_list[1].args
+        production_command = launch.call_args_list[1].args
+        staging_command = launch.call_args_list[2].args
         self.assertTrue(existing_command[1].endswith("run_wakamatsu_v2_3_live.py"))
+        self.assertTrue(production_command[1].endswith("run_wakamatsu_fly_v1_shadow.py"))
+        self.assertIn("--publish", production_command)
         self.assertTrue(staging_command[1].endswith("run_wakamatsu_v3_staging.py"))
         self.assertEqual(staging_command[-2:], ("--output-root", "staging/data"))
         self.assertNotIn("odds", staging_command)
+
+    def test_fly_v1_production_hook_is_wakamatsu_only(self):
+        class FakeProcess:
+            returncode = 0
+
+            async def communicate(self):
+                return b'{"productionWritten": false}', b""
+
+        complete = {
+            "items": {
+                key: {"complete": True, "status": "complete"}
+                for key in ("direct", "exhibition", "original_exhibition")
+            }
+        }
+        logger = unittest.mock.Mock()
+        with patch.dict(
+            os.environ,
+            {
+                "WAKAMATSU_FLY_V1_SHADOW_OUTPUT_ROOT": "shadow/wakamatsu-fly-v1",
+                "WAKAMATSU_V3_STAGING_OUTPUT_ROOT": "",
+            },
+        ), patch(
+            "asyncio.create_subprocess_exec", side_effect=[FakeProcess(), FakeProcess()]
+        ) as launch:
+            asyncio.run(
+                apply_wakamatsu_live_prediction(
+                    {"venue": "wakamatsu", "date": "2026-12-06", "race_no": 1},
+                    complete,
+                    logger,
+                )
+            )
+            asyncio.run(
+                apply_wakamatsu_live_prediction(
+                    {"venue": "fukuoka", "date": "2026-12-06", "race_no": 1},
+                    complete,
+                    logger,
+                )
+            )
+
+        self.assertEqual(launch.call_count, 2)
+        shadow_command = launch.call_args_list[1].args
+        self.assertTrue(shadow_command[1].endswith("run_wakamatsu_fly_v1_shadow.py"))
+        self.assertEqual(
+            shadow_command[-3:-1],
+            ("--output-root", "shadow/wakamatsu-fly-v1"),
+        )
+        self.assertEqual(shadow_command[-1], "--publish")
+        self.assertNotIn("odds", shadow_command)
+        logger.info.assert_any_call(
+            '{"productionWritten": false}',
+            extra={
+                "event": "wakamatsu_fly_v1_production_complete",
+                "venue": "wakamatsu",
+                "race_no": 1,
+                "production_written": True,
+            },
+        )
 
     def test_complete_live_race_requires_direct_and_exhibition(self):
         with tempfile.TemporaryDirectory() as temporary:

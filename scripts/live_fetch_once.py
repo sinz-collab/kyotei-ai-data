@@ -40,6 +40,7 @@ TODA_LIVE_APPLIER = PUBLISHER_REPO / "automation" / "apply_toda_live_v5.py"
 TODA_DATA_ROOT = PUBLISHER_REPO / "data"
 WAKAMATSU_LIVE_RUNNER = PUBLISHER_REPO / "automation" / "run_wakamatsu_v2_3_live.py"
 WAKAMATSU_V3_STAGING_RUNNER = PUBLISHER_REPO / "automation" / "run_wakamatsu_v3_staging.py"
+WAKAMATSU_FLY_V1_SHADOW_RUNNER = PUBLISHER_REPO / "automation" / "run_wakamatsu_fly_v1_shadow.py"
 WAKAMATSU_DATA_ROOT = PUBLISHER_REPO / "data"
 BIWAKO_LIVE_RUNNER = PUBLISHER_REPO / "automation" / "run_biwako_v1_2.py"
 BIWAKO_DATA_ROOT = PUBLISHER_REPO / "data"
@@ -965,6 +966,43 @@ async def apply_wakamatsu_live_prediction(
             "odds_used_for_probability": False,
         },
     )
+
+    shadow_output_root = (
+        os.environ.get("WAKAMATSU_FLY_V1_SHADOW_OUTPUT_ROOT", "").strip()
+        or "/opt/sinz-edge/logs/wakamatsu-fly-v1"
+    )
+    if shadow_output_root:
+        shadow_process = await asyncio.create_subprocess_exec(
+            sys.executable,
+            str(WAKAMATSU_FLY_V1_SHADOW_RUNNER),
+            "--date",
+            str(target["date"]),
+            "--data-root",
+            str(WAKAMATSU_DATA_ROOT),
+            "--output-root",
+            shadow_output_root,
+            "--publish",
+            cwd=str(PUBLISHER_REPO),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        shadow_stdout, shadow_stderr = await shadow_process.communicate()
+        shadow_log = logger.error if shadow_process.returncode else logger.info
+        shadow_log(
+            (shadow_stderr if shadow_process.returncode else shadow_stdout)
+            .decode("utf-8", errors="replace")
+            .strip(),
+            extra={
+                "event": (
+                    "wakamatsu_fly_v1_production_failed"
+                    if shadow_process.returncode
+                    else "wakamatsu_fly_v1_production_complete"
+                ),
+                "venue": target["venue"],
+                "race_no": target["race_no"],
+                "production_written": shadow_process.returncode == 0,
+            },
+        )
 
     staging_output_root = os.environ.get("WAKAMATSU_V3_STAGING_OUTPUT_ROOT", "").strip()
     if not staging_output_root:

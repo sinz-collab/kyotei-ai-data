@@ -1,0 +1,320 @@
+from __future__ import annotations
+
+from copy import deepcopy
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "automation"))
+
+from run_wakamatsu_fly_v1_shadow import (  # noqa: E402
+    build_model_input,
+    build_shadow_report,
+    evaluate_race,
+    run_production,
+    run_shadow,
+)
+
+
+def course_stats() -> dict:
+    return {
+        str(course): {
+            "as_of": "2026-12-05",
+            "win_rate": 0.55 if course == 1 else 0.12,
+            "top3_rate": 0.78 if course == 1 else 0.46,
+            "starts": 24,
+            "aptitude_score": 0.5,
+            "status": "available",
+            "kimarite": {"差し": 2, "まくり": 3, "まくり差し": 1},
+        }
+        for course in range(1, 7)
+    }
+
+
+def prediction(phase: str) -> dict:
+    return {
+        "phase": phase,
+        "lane1FlyProbability": 42.5,
+        "lane1FlyProbabilityModel": "legacy",
+        "win": {str(lane): 100 / 6 for lane in range(1, 7)},
+        "second": {str(lane): 100 / 6 for lane in range(1, 7)},
+        "third": {str(lane): 100 / 6 for lane in range(1, 7)},
+        "sab": "A",
+        "tickets": [{"combo": f"1-2-{lane}"} for lane in range(1, 7)]
+        + [{"combo": f"2-1-{lane}"} for lane in range(1, 5)],
+        "flyPrediction": {
+            "tickets": [{"combo": f"2-1-{lane}"} for lane in range(1, 11)]
+        },
+        "mainAttackBoat": 2,
+        "linkedAttackBoat": 4,
+        "comparison15": [f"row-{index}" for index in range(15)],
+    }
+
+
+def race() -> dict:
+    racers = []
+    for lane in range(1, 7):
+        racers.append(
+            {
+                "lane": lane,
+                "player_id": 4000 + lane,
+                "nat_win": 6.5 - lane / 10,
+                "avg_st": 0.14 + lane / 100,
+                "wakamatsuFlyCourseStats": course_stats(),
+                "season_groups": [
+                    {"day": "初日", "runs": [{"st": 0.11 + lane / 100}, {"st": -0.03}]},
+                    {"day": "2日目", "runs": [{"st": 0.01}]},
+                ],
+            }
+        )
+    exhibition = [
+        {
+            "lane": lane,
+            "exhibition_course": lane,
+            "exhibition_time": 6.75 + lane / 100,
+            "start_raw": 0.03 + lane / 100,
+        }
+        for lane in range(1, 7)
+    ]
+    original = [
+        {
+            "lane": lane,
+            "lap_time": 36.5 + lane / 10,
+            "turn_time": 5.5 + lane / 100,
+            "straight_time": 6.0 + lane / 100,
+        }
+        for lane in range(1, 7)
+    ]
+    final = prediction("final")
+    return {
+        "race": 1,
+        "deadline": "18:00",
+        "eventDay": 2,
+        "racers": racers,
+        "direct": {"wind_direction": 4, "wind_speed": 4.0},
+        "exhibition": {"entries": exhibition},
+        "original_exhibition": {"entries": original},
+        "predictionPre": prediction("pre"),
+        "predictionFinal": final,
+        "prediction": deepcopy(final),
+        "odds": {"secret": 999},
+        "result": {"finish": [6, 5, 4]},
+    }
+
+
+def payload() -> dict:
+    return {
+        "venueId": "wakamatsu",
+        "venue": "若松",
+        "date": "2026-12-06",
+        "tide": {
+            "date": "2026-12-06",
+            "events": [
+                {"type": "干潮", "time": "09:00", "level": 35},
+                {"type": "満潮", "time": "15:00", "level": 145},
+                {"type": "干潮", "time": "21:00", "level": 45},
+            ],
+        },
+        "races": [race()],
+    }
+
+
+class WakamatsuFlyV1ShadowTests(unittest.TestCase):
+    def test_maps_saved_live_fields_and_compares_legacy_without_selecting_rc(self):
+        source = payload()
+        before = deepcopy(source)
+        row = evaluate_race(source, source["races"][0])
+        self.assertEqual(row["status"], "ok")
+        self.assertEqual(row["legacyFlyProbabilityPct"], 42.5)
+        self.assertEqual(row["selectedFlyProbabilityPct"], 42.5)
+        self.assertEqual(row["selectedModel"], "legacy")
+        self.assertIsInstance(row["rcHeadFlyProbabilityPct"], float)
+        self.assertAlmostEqual(
+            row["deltaPctPoints"], row["rcHeadFlyProbabilityPct"] - 42.5, places=6
+        )
+        self.assertEqual(source, before)
+
+    def test_result_odds_and_protected_outputs_do_not_affect_rc(self):
+        source = payload()
+        race_value = source["races"][0]
+        before = evaluate_race(source, race_value)["rcHeadFlyProbabilityPct"]
+        protected = {
+            key: deepcopy(race_value["predictionFinal"][key])
+            for key in (
+                "win",
+                "second",
+                "third",
+                "sab",
+                "tickets",
+                "flyPrediction",
+                "mainAttackBoat",
+                "linkedAttackBoat",
+                "comparison15",
+            )
+        }
+        race_value["result"] = {"finish": [1, 2, 3], "secret": -1000}
+        race_value["odds"] = {"secret": -1000}
+        after = evaluate_race(source, race_value)["rcHeadFlyProbabilityPct"]
+        self.assertEqual(after, before)
+        for key, value in protected.items():
+            self.assertEqual(race_value["predictionFinal"][key], value)
+
+    def test_prior_st_uses_previous_days_and_excludes_f(self):
+        source = payload()
+        _, _, prior_st, order = build_model_input(source, source["races"][0])
+        self.assertEqual(prior_st[1], [0.12])
+        self.assertEqual(order, [1, 2, 3, 4, 5, 6])
+
+    def test_existing_final_diagnostics_supply_course_snapshot(self):
+        source = payload()
+        base_audit = {}
+        for lane, racer in enumerate(source["races"][0]["racers"], 1):
+            racer.pop("wakamatsuFlyCourseStats")
+            racer.update(
+                {
+                    "boaters_kimarite_starts": 20,
+                    "boaters_sashi_rate": 5.0,
+                    "boaters_makuri_rate": 10.0,
+                    "boaters_makuri_sashi_rate": 5.0,
+                }
+            )
+            base_audit[str(lane)] = {
+                position: {
+                    "player_course": {
+                        "available": True,
+                        "starts": 20,
+                        "observed": observed,
+                    }
+                }
+                for position, observed in (("win", 0.1), ("second", 0.2), ("third", 0.25))
+            }
+        source["races"][0]["predictionFinal"]["diagnostics"] = {
+            "fullReflection": {"baseAudit": base_audit}
+        }
+        row = evaluate_race(source, source["races"][0])
+        self.assertEqual(row["status"], "ok")
+
+    def test_strict_fallbacks_retain_legacy(self):
+        cases = []
+        morning = payload()
+        morning["races"][0]["predictionFinal"]["phase"] = "pre"
+        cases.append((morning, "direct_prediction_required"))
+        changed = payload()
+        changed["races"][0]["exhibition"]["entries"][4]["exhibition_course"] = 6
+        changed["races"][0]["exhibition"]["entries"][5]["exhibition_course"] = 5
+        cases.append((changed, "changed_or_unknown_exhibition_entry"))
+        missing = payload()
+        missing["races"][0]["original_exhibition"]["entries"] = []
+        cases.append((missing, "original_exhibition_six_lanes_required"))
+        no_course_provenance = payload()
+        for racer in no_course_provenance["races"][0]["racers"]:
+            racer.pop("wakamatsuFlyCourseStats")
+        cases.append((no_course_provenance, "course_snapshot_provenance_unknown"))
+        old_date = payload()
+        old_date["date"] = "2026-12-05"
+        old_date["tide"]["date"] = "2026-12-05"
+        cases.append((old_date, "date_not_after_training"))
+
+        for source, reason in cases:
+            with self.subTest(reason=reason):
+                row = evaluate_race(source, source["races"][0])
+                self.assertEqual(row["status"], "fallback")
+                self.assertEqual(row["reason"], reason)
+                self.assertEqual(row["selectedFlyProbabilityPct"], 42.5)
+                self.assertEqual(row["selectedModel"], "legacy")
+
+    def test_other_venue_is_rejected(self):
+        source = payload()
+        source["venueId"] = "fukuoka"
+        source["venue"] = "福岡"
+        with self.assertRaisesRegex(RuntimeError, "wakamatsu_payload_required"):
+            build_shadow_report(source, "2026-12-06")
+
+    def test_run_writes_only_shadow_tree_and_keeps_source_bytes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data_root = root / "data"
+            output_root = root / "shadow"
+            source_path = data_root / "venues" / "wakamatsu" / "20261206.json"
+            source_path.parent.mkdir(parents=True)
+            original = json.dumps(payload(), ensure_ascii=False, indent=2) + "\n"
+            source_path.write_text(original, encoding="utf-8")
+            report = run_shadow("2026-12-06", data_root, output_root)
+            self.assertEqual(source_path.read_text(encoding="utf-8"), original)
+            self.assertFalse(report["productionWritten"])
+            self.assertEqual(report["available"], 1)
+            self.assertTrue((output_root / "wakamatsu" / "20261206.json").is_file())
+
+    def test_production_selects_rc_only_for_fly_rate_and_keeps_comparison_log(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data_root = root / "data"
+            log_root = root / "logs"
+            dated = data_root / "venues" / "wakamatsu" / "20261206.json"
+            latest = dated.with_name("latest.json")
+            dated.parent.mkdir(parents=True)
+            source = payload()
+            protected = {
+                key: deepcopy(source["races"][0]["predictionFinal"][key])
+                for key in ("win", "second", "third", "sab", "tickets", "flyPrediction")
+            }
+            pre = deepcopy(source["races"][0]["predictionPre"])
+            dated.write_text(json.dumps(source, ensure_ascii=False), encoding="utf-8")
+            latest.write_text(json.dumps(source, ensure_ascii=False), encoding="utf-8")
+
+            report = run_production("2026-12-06", data_root, log_root)
+            published = json.loads(dated.read_text(encoding="utf-8"))
+            final = published["races"][0]["predictionFinal"]
+            self.assertEqual(final["lane1FlyProbabilityModel"], "wakamatsu_fly_v1.0_rc1")
+            self.assertEqual(final["lane1FlyProbabilityStatus"], "ok")
+            self.assertEqual(final["lane1FlyProbabilityComparison"]["legacyFlyProbabilityPct"], 42.5)
+            self.assertEqual(
+                final["lane1FlyProbabilityComparison"]["selectedModel"],
+                "wakamatsu_fly_v1.0_rc1",
+            )
+            self.assertEqual(published["races"][0]["predictionPre"], pre)
+            for key, value in protected.items():
+                self.assertEqual(final[key], value)
+            self.assertEqual(json.loads(latest.read_text(encoding="utf-8")), published)
+            self.assertEqual(report["selectedNewModel"], 1)
+            self.assertEqual(report["selectedLegacyFallback"], 0)
+            self.assertTrue((log_root / "wakamatsu" / "20261206.json").is_file())
+
+    def test_production_fallback_keeps_legacy_probability(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data_root = root / "data"
+            dated = data_root / "venues" / "wakamatsu" / "20261206.json"
+            dated.parent.mkdir(parents=True)
+            source = payload()
+            source["races"][0]["exhibition"]["entries"][4]["exhibition_course"] = 6
+            source["races"][0]["exhibition"]["entries"][5]["exhibition_course"] = 5
+            protected = deepcopy(source["races"][0]["predictionFinal"]["tickets"])
+            dated.write_text(json.dumps(source, ensure_ascii=False), encoding="utf-8")
+            report = run_production("2026-12-06", data_root, root / "logs")
+            final = json.loads(dated.read_text(encoding="utf-8"))["races"][0]["predictionFinal"]
+            self.assertEqual(final["lane1FlyProbability"], 42.5)
+            self.assertEqual(final["lane1FlyProbabilityModel"], "legacy")
+            self.assertEqual(final["lane1FlyProbabilityStatus"], "fallback")
+            self.assertEqual(final["tickets"], protected)
+            self.assertEqual(report["selectedNewModel"], 0)
+            self.assertEqual(report["selectedLegacyFallback"], 1)
+
+    def test_frozen_package_matches_attachment_hashes(self):
+        expected = {
+            "engine.py": "00a9f432bf2f21682e4665c3ed15a0d473159603570bf3cd46e0271022033492",
+            "model.json": "9ff3911111a0ee0482e72f05ef381343053275770bd4a7473ff90b00f4392288",
+        }
+        package = ROOT / "engines" / "wakamatsu_fly_v1_0"
+        for name, digest in expected.items():
+            with self.subTest(name=name):
+                self.assertEqual(hashlib.sha256((package / name).read_bytes()).hexdigest(), digest)
+
+
+if __name__ == "__main__":
+    unittest.main()
