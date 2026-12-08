@@ -53587,110 +53587,113 @@
         "reason": null,
         "engine": "tokoname_engine",
         "engine_version": "1.6",
-        "prediction_phase": "preliminary",
-        "stage": "preliminary",
-        "engine_recalculated_after_exhibition": false,
+        "prediction_phase": "final",
+        "stage": "final",
+        "engine_recalculated_after_exhibition": true,
         "original_exhibition_available": false,
         "engine_run": {
           "completed": true,
           "source_engine": "tokoname_engine_v1.6",
-          "mode": "morning_preliminary",
+          "mode": "exhibition_recalculation",
           "inputs": [
-            "morning"
+            "morning",
+            "direct",
+            "exhibition",
+            "odds"
           ]
         },
         "predictionStage": {
-          "code": "pre",
-          "label": "仮予想",
-          "statusText": "朝データによる既存常滑エンジンの事前予想",
-          "badge": "仮予想",
-          "color": "yellow"
+          "code": "final",
+          "label": "本予想",
+          "statusText": "既存常滑エンジンで展示・直前情報を再計算済み",
+          "badge": "本予想",
+          "color": "green"
         },
         "probabilities": {
           "win": {
-            "1": 47.8,
-            "2": 20.6,
-            "3": 12.6,
-            "4": 8.5,
-            "5": 8.8,
-            "6": 1.7
+            "1": 34.9,
+            "2": 17.2,
+            "3": 18.6,
+            "4": 6.1,
+            "5": 13.5,
+            "6": 9.7
           },
           "second": {
-            "1": 4.6,
-            "2": 34.7,
-            "3": 21.8,
-            "4": 21.4,
-            "5": 15.2,
-            "6": 2.3
+            "1": 5.6,
+            "2": 33.2,
+            "3": 8.8,
+            "4": 5.1,
+            "5": 37.4,
+            "6": 9.9
           },
           "third": {
-            "1": 2.3,
-            "2": 18.3,
-            "3": 19.1,
-            "4": 18.6,
-            "5": 28.4,
-            "6": 13.3
+            "1": 2.2,
+            "2": 33.3,
+            "3": 24.2,
+            "4": 21.3,
+            "5": 10.8,
+            "6": 8.2
           }
         },
         "sab": {
-          "grade": "A",
-          "score": 73,
+          "grade": "S",
+          "score": 94,
           "independent_of_ticket_count": true
         },
         "tickets": {
           "main": [
             {
-              "combination": "1-2-5",
-              "score_pct": 7.978,
+              "combination": "1-5-2",
+              "score_pct": 10.313,
               "category": "main"
             },
             {
               "combination": "1-2-3",
-              "score_pct": 5.371,
+              "score_pct": 7.904,
+              "category": "main"
+            },
+            {
+              "combination": "1-5-3",
+              "score_pct": 6.895,
               "category": "main"
             },
             {
               "combination": "1-2-4",
-              "score_pct": 5.228,
+              "score_pct": 6.143,
               "category": "main"
             },
             {
-              "combination": "1-2-6",
-              "score_pct": 3.754,
+              "combination": "3-5-2",
+              "score_pct": 5.298,
               "category": "main"
             },
             {
-              "combination": "1-3-5",
-              "score_pct": 4.996,
-              "category": "main"
-            },
-            {
-              "combination": "1-3-4",
-              "score_pct": 3.274,
+              "combination": "1-5-4",
+              "score_pct": 5.151,
               "category": "main"
             }
           ],
           "deviation": [
             {
-              "combination": "2-1-5",
-              "score_pct": 0.449,
+              "combination": "2-5-3",
+              "score_pct": 3.479,
               "category": "deviation"
             },
             {
-              "combination": "2-1-3",
-              "score_pct": 0.302,
+              "combination": "3-5-4",
+              "score_pct": 3.182,
               "category": "deviation"
             }
           ],
           "upset": [
             {
-              "combination": "2-3-5",
-              "score_pct": 2.148,
+              "combination": "1-2-5",
+              "score_pct": 2.841,
               "category": "upset"
             },
             {
-              "combination": "3-2-5",
-              "score_pct": 2.11,
+              "combination": "1-3-2",
+              "score_pct": 2.784,
               "category": "upset"
             }
           ]
@@ -53698,38 +53701,136 @@
         "scenario": {
           "primary": "1逃げ中心",
           "head": 1,
-          "head_gap": 27.3
+          "head_gap": 16.2
         },
         "data_flags": {
           "entry_change": false,
-          "direct": false,
-          "exhibition": false,
+          "direct": true,
+          "exhibition": true,
           "original_exhibition": false,
           "setsukan": true,
           "tide": true,
           "original_exhibition_available": false,
-          "odds_available_for_display": false,
+          "odds_available_for_display": true,
           "odds_used_for_probability": false,
           "result_used_for_probability": false
         },
         "flyPrediction": {
-          "status": "waiting",
-          "reason": "exhibition_required",
-          "modelVersion": "tokoname_fly_tickets_v4",
-          "stage": "waiting_for_exhibition",
+          "status": "complete",
+          "reason": null,
+          "modelVersion": "tokoname_fly_tickets_v5",
+          "stage": "post_exhibition",
           "condition": "lane1_not_first",
-          "tickets": []
+          "tickets": [
+            {
+              "combo": "2-1-3",
+              "role": "飛び",
+              "probability": 9.65,
+              "rank": 1
+            },
+            {
+              "combo": "2-1-4",
+              "role": "飛び",
+              "probability": 8.58,
+              "rank": 2
+            },
+            {
+              "combo": "2-1-5",
+              "role": "飛び",
+              "probability": 6.81,
+              "rank": 3
+            },
+            {
+              "combo": "4-1-2",
+              "role": "飛び",
+              "probability": 4.83,
+              "rank": 4
+            },
+            {
+              "combo": "3-1-2",
+              "role": "飛び",
+              "probability": 4.82,
+              "rank": 5
+            },
+            {
+              "combo": "3-1-4",
+              "role": "飛び",
+              "probability": 4.81,
+              "rank": 6
+            },
+            {
+              "combo": "4-1-3",
+              "role": "飛び",
+              "probability": 4.12,
+              "rank": 7
+            },
+            {
+              "combo": "4-1-5",
+              "role": "飛び",
+              "probability": 3.7,
+              "rank": 8
+            },
+            {
+              "combo": "2-3-1",
+              "role": "飛び",
+              "probability": 1.01,
+              "rank": 9
+            },
+            {
+              "combo": "2-4-1",
+              "role": "飛び",
+              "probability": 1.07,
+              "rank": 10
+            }
+          ],
+          "candidateCount": 100,
+          "normalizationProbabilityTotal": 100.0,
+          "trainedThrough": "2024-12-31",
+          "historyThrough": "2026-03-13",
+          "historyFallbackLanes": [
+            3,
+            4
+          ],
+          "validationReference": {
+            "validation2024": {
+              "n": 937,
+              "hit": 330,
+              "rate": 35.22,
+              "head": 411,
+              "head_rate": 43.86,
+              "inside_pos": 395,
+              "inside_pos_rate": 42.16
+            },
+            "test2025Plus": {
+              "n": 1153,
+              "hit": 450,
+              "rate": 39.03,
+              "head": 496,
+              "head_rate": 43.02,
+              "inside_pos": 495,
+              "inside_pos_rate": 42.93
+            },
+            "exploratory": true,
+            "futureAccuracyGuaranteed": false
+          },
+          "inputAudit": {
+            "oddsUsed": false,
+            "resultUsed": false,
+            "raceActualStartUsed": false,
+            "originalExhibitionUsed": false,
+            "normalExhibitionUsed": true
+          }
         },
-        "lane1FlyProbability": 69.31,
+        "lane1FlyProbability": 68.81,
         "lane1FlyLevel": "危険",
-        "lane1FlyStage": "morning",
+        "lane1FlyStage": "post_exhibition",
         "lane1FlyDetail": {
-          "probability": 69.31,
+          "probability": 68.81,
           "level": "危険",
-          "stage": "morning",
+          "stage": "post_exhibition",
           "model": "tokoname_lane1_fly_v1",
           "trainedThrough": "2026-09-22",
-          "featureCount": 45,
+          "featureCount": 70,
           "missingFeatures": [
             "lane1_local_st"
           ],
@@ -53737,7 +53838,87 @@
           "raceActualStartUsedForPrediction": false,
           "resultUsedForPrediction": false,
           "originalExhibitionUsedForPrediction": false
-        }
+        },
+        "probabilityReview": {
+          "1": {
+            "morningWin": 47.8,
+            "morningSecond": 4.6,
+            "morningThird": 2.3,
+            "win": 34.9,
+            "second": 5.6,
+            "third": 2.2,
+            "deltaWin": -12.9,
+            "deltaSecond": 1.0,
+            "deltaThird": -0.1
+          },
+          "2": {
+            "morningWin": 20.6,
+            "morningSecond": 34.7,
+            "morningThird": 18.3,
+            "win": 17.2,
+            "second": 33.2,
+            "third": 33.3,
+            "deltaWin": -3.4,
+            "deltaSecond": -1.5,
+            "deltaThird": 15.0
+          },
+          "3": {
+            "morningWin": 12.6,
+            "morningSecond": 21.8,
+            "morningThird": 19.1,
+            "win": 18.6,
+            "second": 8.8,
+            "third": 24.2,
+            "deltaWin": 6.0,
+            "deltaSecond": -13.0,
+            "deltaThird": 5.1
+          },
+          "4": {
+            "morningWin": 8.5,
+            "morningSecond": 21.4,
+            "morningThird": 18.6,
+            "win": 6.1,
+            "second": 5.1,
+            "third": 21.3,
+            "deltaWin": -2.4,
+            "deltaSecond": -16.3,
+            "deltaThird": 2.7
+          },
+          "5": {
+            "morningWin": 8.8,
+            "morningSecond": 15.2,
+            "morningThird": 28.4,
+            "win": 13.5,
+            "second": 37.4,
+            "third": 10.8,
+            "deltaWin": 4.7,
+            "deltaSecond": 22.2,
+            "deltaThird": -17.6
+          },
+          "6": {
+            "morningWin": 1.7,
+            "morningSecond": 2.3,
+            "morningThird": 13.3,
+            "win": 9.7,
+            "second": 9.9,
+            "third": 8.2,
+            "deltaWin": 8.0,
+            "deltaSecond": 7.6,
+            "deltaThird": -5.1
+          }
+        },
+        "probabilityReviewStatus": "reviewed",
+        "probabilityFlow": {
+          "required": true,
+          "baseApplied": true,
+          "baseLabel": "直前前エンジン予想",
+          "realtimeApplied": true,
+          "realtimeLabel": "展示・スリット・直前情報反映",
+          "reviewed": true,
+          "reviewLabel": "再精査後の調整数字",
+          "adjustedRequired": true
+        },
+        "input_hash": "85effa830191d35c728bfcd9a89e0f485623c1f2be424fca36cc3845db4527c3"
       },
       "predictionPre": {
         "status": "ready",
