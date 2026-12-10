@@ -134,6 +134,8 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
         self.assertEqual(row["selectedFlyProbabilityPct"], 42.5)
         self.assertEqual(row["selectedModel"], "legacy")
         self.assertIsInstance(row["rcHeadFlyProbabilityPct"], float)
+        self.assertIsInstance(row["rcCompleteFlyProbabilityPct"], float)
+        self.assertLessEqual(row["rcCompleteFlyProbabilityPct"], row["rcHeadFlyProbabilityPct"])
         self.assertAlmostEqual(
             row["deltaPctPoints"], row["rcHeadFlyProbabilityPct"] - 42.5, places=6
         )
@@ -273,6 +275,10 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
             self.assertEqual(final["lane1FlyProbabilityModel"], "wakamatsu_fly_v1.0_rc1")
             self.assertEqual(final["lane1FlyProbabilityStatus"], "ok")
             self.assertEqual(final["lane1FlyProbabilityComparison"]["legacyFlyProbabilityPct"], 42.5)
+            self.assertIsInstance(
+                final["lane1FlyProbabilityComparison"]["rcCompleteFlyProbabilityPct"],
+                float,
+            )
             self.assertEqual(
                 final["lane1FlyProbabilityComparison"]["selectedModel"],
                 "wakamatsu_fly_v1.0_rc1",

@@ -314,11 +314,13 @@ def evaluate_race(payload: dict[str, Any], race: dict[str, Any]) -> dict[str, An
     if result.get("status") != "ok":
         return {**base, "status": "fallback", "reason": result.get("reason"), "rc": result}
     rc_pct = round(float(result["head_fly_probability"]) * 100, 6)
+    rc_complete_pct = round(float(result["complete_fly_probability"]) * 100, 6)
     return {
         **base,
         "status": "ok",
         "reason": "shadow_only",
         "rcHeadFlyProbabilityPct": rc_pct,
+        "rcCompleteFlyProbabilityPct": rc_complete_pct,
         "deltaPctPoints": None if legacy is None else round(rc_pct - legacy, 6),
         "rc": result,
     }
@@ -405,6 +407,7 @@ def _apply_selected_probability(
             "legacyModel": legacy_model,
             "legacyFlyProbabilityPct": row.get("legacyFlyProbabilityPct"),
             "rcHeadFlyProbabilityPct": row.get("rcHeadFlyProbabilityPct"),
+            "rcCompleteFlyProbabilityPct": row.get("rcCompleteFlyProbabilityPct"),
             "deltaPctPoints": row.get("deltaPctPoints"),
             "selectedModel": selected,
         }
