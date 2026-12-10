@@ -1,0 +1,56 @@
+name: LIVE publication diagnostics
+on:
+  workflow_dispatch:
+    inputs:
+      venue:
+        description: 'Venue slug'
+        required: true
+        type: choice
+        options: [wakamatsu, shimonoseki, kiryu, toda, ashiya, tokoname, omura, karatsu, fukuoka, heiwajima, biwako, naruto]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Inspect current JST date on main (read only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VENUE: ${{ inputs.venue }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os, json, urllib.request, urllib.error
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          venue = os.environ["VENUE"]
+          if venue not in "wakamatsu shimonoseki kiryu toda ashiya tokoname omura karatsu fukuoka heiwajima biwako naruto".split():
+              raise SystemExit("Invalid venue")
+          now = datetime.now(ZoneInfo("Asia/Tokyo"))
+          base = "https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"]
+          def get(path):
+              req = urllib.request.Request(base + path, headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req, timeout=8) as res:
+                  return json.load(res)
+          sha = get("/commits/main")["sha"]
+          lines = [f"## LIVE publication: {venue} / {now:%Y-%m-%d %H:%M JST}", f"Snapshot: `{sha}`", "", "|Race|State|Fetched at|Missing items|", "|---|---|---|---|"]
+          import base64
+          for race in range(1, 13):
+              try:
+                  obj = get(f"/contents/data/live/{now:%Y-%m-%d}/{venue}/{race:02d}/status.json?ref={sha}")
+                  status = json.loads(base64.b64decode(obj["content"]))
+              except urllib.error.HTTPError as exc:
+                  if exc.code != 404:
+                      raise
+                  lines.append(f"|{race}|Not published|—|—|")
+                  continue
+              missing = ", ".join(k for k,v in status.get("data",{}).get("items",{}).items() if not v.get("complete"))
+              lines.append(f"|{race}|{status.get('status','unknown')}|{status.get('fetched_at','—')}|{missing or '—'}|")
+          lines += ["", "This checks GitHub publication only. Missing future races are normal. VPS process, locks and source availability are not verified; no data is modified."]
+          report = "\n".join(lines)
+          print(report)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf-8") as f:
+              f.write(report+"\n")
+          PY
