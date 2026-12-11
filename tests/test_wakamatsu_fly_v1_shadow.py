@@ -136,6 +136,18 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
         self.assertIsInstance(row["rcHeadFlyProbabilityPct"], float)
         self.assertIsInstance(row["rcCompleteFlyProbabilityPct"], float)
         self.assertLessEqual(row["rcCompleteFlyProbabilityPct"], row["rcHeadFlyProbabilityPct"])
+        attack = row["attackMap"]
+        self.assertEqual(attack["scope"], "wakamatsu_rc1_internal")
+        self.assertEqual(attack["pairComparisonCount"], 15)
+        self.assertEqual(len(attack["pairComparisons"]), 15)
+        self.assertEqual(len(attack["boats"]), 6)
+        self.assertTrue(all(boat["predictedSt"] is not None for boat in attack["boats"]))
+        self.assertAlmostEqual(
+            attack["lane1Defense"] + attack["headFlyProbability"], 100.0, places=6
+        )
+        self.assertAlmostEqual(
+            attack["lane1Survival"] + attack["completeFlyProbability"], 100.0, places=6
+        )
         self.assertAlmostEqual(
             row["deltaPctPoints"], row["rcHeadFlyProbabilityPct"] - 42.5, places=6
         )
@@ -283,6 +295,11 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
                 final["lane1FlyProbabilityComparison"]["selectedModel"],
                 "wakamatsu_fly_v1.0_rc1",
             )
+            self.assertEqual(final["wakamatsuAttack"]["pairComparisonCount"], 15)
+            self.assertEqual(
+                final["wakamatsuAttack"]["headFlyProbability"],
+                final["lane1FlyProbabilityComparison"]["rcHeadFlyProbabilityPct"],
+            )
             self.assertEqual(published["races"][0]["predictionPre"], pre)
             for key, value in protected.items():
                 self.assertEqual(final[key], value)
@@ -290,6 +307,11 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
             self.assertEqual(report["selectedNewModel"], 1)
             self.assertEqual(report["selectedLegacyFallback"], 0)
             self.assertTrue((log_root / "wakamatsu" / "20261206.json").is_file())
+
+            first_comparison = deepcopy(final["lane1FlyProbabilityComparison"])
+            run_production("2026-12-06", data_root, log_root)
+            rerun = json.loads(dated.read_text(encoding="utf-8"))["races"][0]["predictionFinal"]
+            self.assertEqual(rerun["lane1FlyProbabilityComparison"], first_comparison)
 
     def test_production_fallback_keeps_legacy_probability(self):
         with tempfile.TemporaryDirectory() as temporary:

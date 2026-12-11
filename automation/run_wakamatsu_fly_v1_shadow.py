@@ -291,6 +291,131 @@ def _legacy_probability(race: dict[str, Any]) -> float | None:
     return 100.0 - lane1_win if lane1_win is not None and 0 <= lane1_win <= 100 else None
 
 
+def _finite_mean(values: list[float | None]) -> float | None:
+    usable = [float(value) for value in values if value is not None and math.isfinite(float(value))]
+    return sum(usable) / len(usable) if usable else None
+
+
+def _clip(value: float | None, low: float = -2.0, high: float = 2.0) -> float | None:
+    return None if value is None else max(low, min(high, float(value)))
+
+
+def _public_rc1_score(value: float | None) -> float | None:
+    """Map the RC1 standardized -2..2 component range onto the public 0..100 scale."""
+    clipped = _clip(value)
+    return None if clipped is None else round((clipped + 2.0) * 25.0, 2)
+
+
+def _effective_st(boat: dict[str, Any], prior: list[float]) -> float | None:
+    normal = _number(boat.get("平均ST"))
+    valid_prior = [value for value in (_number(item) for item in prior) if value is not None and value >= 0]
+    if normal is None:
+        return None
+    return 0.75 * normal + 0.25 * (sum(valid_prior) / len(valid_prior)) if valid_prior else normal
+
+
+def _rc1_pair_score(inside: dict[str, Any], outside: dict[str, Any]) -> dict[str, float | None]:
+    """Use the frozen RC1 threat decomposition for one outside-vs-inside duel."""
+    inside_st = inside.get("predictedSt")
+    outside_st = outside.get("predictedSt")
+    start = _clip((inside_st - outside_st) / 0.04) if inside_st is not None and outside_st is not None else None
+
+    def lower_is_better(key: str, scale: float) -> float | None:
+        left, right = _number(inside.get(key)), _number(outside.get(key))
+        return _clip((left - right) / scale) if left is not None and right is not None else None
+
+    exhibition = lower_is_better("展示タイム", 0.1)
+    straight = lower_is_better("オリジナル直線", 0.1)
+    turn = lower_is_better("オリジナル回り足", 0.1)
+    lap = lower_is_better("オリジナル一周", 0.3)
+    inside_ability, outside_ability = _number(inside.get("全国勝率")), _number(outside.get("全国勝率"))
+    ability = _clip((outside_ability - inside_ability) / 1.5) if inside_ability is not None and outside_ability is not None else None
+    breakthrough = _finite_mean([exhibition, straight])
+    sustain = _finite_mean([ability, turn, lap])
+    threat = _finite_mean([start, breakthrough, sustain])
+    return {
+        "start": start,
+        "breakthrough": breakthrough,
+        "sustain": sustain,
+        "threat": threat,
+    }
+
+
+def build_rc1_attack_map(
+    boats: list[dict[str, Any]],
+    prior_st: dict[int, list[float]],
+    order: list[int],
+    rc_result: dict[str, Any],
+) -> dict[str, Any]:
+    """Expose display-only RC1 internals without changing any prediction output."""
+    by_lane: dict[int, dict[str, Any]] = {}
+    for source in boats:
+        lane = int(source["艇番"])
+        by_lane[lane] = {**source, "predictedSt": _effective_st(source, prior_st.get(lane, []))}
+
+    comparisons = []
+    for inside_course in range(1, 7):
+        for outside_course in range(inside_course + 1, 7):
+            inside_lane, outside_lane = order[inside_course - 1], order[outside_course - 1]
+            components = _rc1_pair_score(by_lane[inside_lane], by_lane[outside_lane])
+            comparisons.append({
+                "insideLane": inside_lane,
+                "insideCourse": inside_course,
+                "outsideLane": outside_lane,
+                "outsideCourse": outside_course,
+                "attackWallEdgeRaw": None if components["threat"] is None else round(float(components["threat"]), 4),
+                "outsideAdvantage": _public_rc1_score(components["threat"]),
+            })
+
+    lane1 = by_lane[1]
+    rows = []
+    for course, lane in enumerate(order, 1):
+        duel = _rc1_pair_score(lane1, by_lane[lane]) if lane != 1 else None
+        attack_raw = duel["threat"] if duel else None
+        wall_raw = duel["sustain"] if duel else None
+        rows.append({
+            "lane": lane,
+            "entryCourse": course,
+            "predictedSt": None if by_lane[lane]["predictedSt"] is None else round(float(by_lane[lane]["predictedSt"]), 4),
+            "attack": _public_rc1_score(attack_raw),
+            "wall": _public_rc1_score(wall_raw),
+            "attackRaw": None if attack_raw is None else round(float(attack_raw), 4),
+            "wallRaw": None if wall_raw is None else round(float(wall_raw), 4),
+        })
+
+    candidates = [row for row in rows if row["lane"] != 1 and row["attack"] is not None]
+    primary = max(candidates, key=lambda row: (float(row["attack"]), -int(row["entryCourse"]))) if candidates else None
+    primary_lane = int(primary["lane"]) if primary else None
+    linked_lane = None
+    if primary is not None and int(primary["entryCourse"]) < 6:
+        linked_lane = order[int(primary["entryCourse"])]
+
+    head = round(float(rc_result["head_fly_probability"]) * 100.0, 6)
+    complete = round(float(rc_result["complete_fly_probability"]) * 100.0, 6)
+    return {
+        "status": "complete",
+        "scope": "wakamatsu_rc1_internal",
+        "modelVersion": MODEL_NAME,
+        "headFlyProbability": head,
+        "completeFlyProbability": complete,
+        "primaryAttacker": primary_lane,
+        "linkedAttacker": linked_lane,
+        "lane1Defense": round(100.0 - head, 6),
+        "lane1Survival": round(100.0 - complete, 6),
+        "entryOrder": order,
+        "pairComparisonCount": len(comparisons),
+        "pairComparisons": comparisons,
+        "boats": rows,
+        "scoreSpec": {
+            "source": "wakamatsu_fly_v1.0_rc1_threat_components",
+            "rawRange": [-2.0, 2.0],
+            "publicRange": [0.0, 100.0],
+            "mapping": "clip(raw,-2,2)*25+50",
+            "levelThresholds": [80.0, 60.0, 40.0, 20.0],
+        },
+    }
+
+
 def evaluate_race(payload: dict[str, Any], race: dict[str, Any]) -> dict[str, Any]:
     legacy = _legacy_probability(race)
     base = {
@@ -322,6 +447,7 @@ def evaluate_race(payload: dict[str, Any], race: dict[str, Any]) -> dict[str, An
         "rcHeadFlyProbabilityPct": rc_pct,
         "rcCompleteFlyProbabilityPct": rc_complete_pct,
         "deltaPctPoints": None if legacy is None else round(rc_pct - legacy, 6),
+        "attackMap": build_rc1_attack_map(boats, prior_st, order, result),
         "rc": result,
     }
 
@@ -377,7 +503,22 @@ def _apply_selected_probability(
         row = report_by_race.get(int(_number(race.get("race")) or 0))
         if row is None:
             continue
-        legacy_model = final.get("lane1FlyProbabilityModel") or "wakamatsu_fly_tickets_v1"
+        existing_comparison = final.get("lane1FlyProbabilityComparison")
+        existing_comparison = existing_comparison if isinstance(existing_comparison, dict) else {}
+        already_selected_rc1 = (
+            final.get("lane1FlyProbabilityModel") == MODEL_NAME
+            and existing_comparison.get("selectedModel") == MODEL_NAME
+        )
+        legacy_model = (
+            existing_comparison.get("legacyModel")
+            if already_selected_rc1
+            else final.get("lane1FlyProbabilityModel")
+        ) or "wakamatsu_fly_tickets_v1"
+        legacy_probability = (
+            existing_comparison.get("legacyFlyProbabilityPct")
+            if already_selected_rc1
+            else row.get("legacyFlyProbabilityPct")
+        )
         legacy_source = final.get("lane1FlyProbabilitySource") or "live"
         if row["status"] == "ok":
             probability = round(float(row["rcHeadFlyProbabilityPct"]), 2)
@@ -389,7 +530,7 @@ def _apply_selected_probability(
             selected = MODEL_NAME
             selected_new += 1
         else:
-            probability = row.get("legacyFlyProbabilityPct")
+            probability = legacy_probability
             final["lane1FlyProbability"] = probability
             final["lane1FlyProbabilityModel"] = legacy_model
             final["lane1FlyProbabilitySource"] = legacy_source
@@ -405,12 +546,20 @@ def _apply_selected_probability(
             "status": row["status"],
             "reason": row.get("reason"),
             "legacyModel": legacy_model,
-            "legacyFlyProbabilityPct": row.get("legacyFlyProbabilityPct"),
+            "legacyFlyProbabilityPct": legacy_probability,
             "rcHeadFlyProbabilityPct": row.get("rcHeadFlyProbabilityPct"),
             "rcCompleteFlyProbabilityPct": row.get("rcCompleteFlyProbabilityPct"),
-            "deltaPctPoints": row.get("deltaPctPoints"),
+            "deltaPctPoints": (
+                existing_comparison.get("deltaPctPoints")
+                if already_selected_rc1
+                else row.get("deltaPctPoints")
+            ),
             "selectedModel": selected,
         }
+        if row["status"] == "ok" and isinstance(row.get("attackMap"), dict):
+            final["wakamatsuAttack"] = deepcopy(row["attackMap"])
+        else:
+            final.pop("wakamatsuAttack", None)
         if (race.get("prediction") or {}).get("phase") == "final":
             race["prediction"] = deepcopy(final)
     payload["preds"] = {
