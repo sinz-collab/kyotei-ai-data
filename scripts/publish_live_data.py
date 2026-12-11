@@ -30,6 +30,25 @@ TOKONAME_LANE1_FLY_KEYS = (
     "lane1FlyStage",
     "lane1FlyDetail",
 )
+MISSING = object()
+UPSTREAM_OWNED_KEYS = {
+    "official_course_st_3m",
+    "officialFieldStatus",
+    "officialSupplementSource",
+    "supplement_sources",
+    "motor_recent",
+    "recent_course_6m",
+    "recent_course_6m_by_course",
+    "season_groups",
+    "season_runs",
+}
+KEYED_LIST_FIELDS = {
+    "venues": ("slug",),
+    "races": ("race",),
+    "racers": ("lane",),
+    "deadlines": ("race",),
+    "entries": ("lane",),
+}
 
 
 def venue_slug(value: str) -> str:
@@ -52,12 +71,122 @@ def repository_is_clean(repo_root: Path) -> bool:
     return not status.stdout.strip()
 
 
-def resolve_timestamp_only_manifest_rebase(repo_root: Path) -> tuple[bool, str]:
-    """Continue a rebase across safe generated-summary conflicts.
+def _item_identity(item: object, keys: tuple[str, ...]) -> tuple | None:
+    if not isinstance(item, dict):
+        return None
+    values = tuple(item.get(key) for key in keys)
+    return values if all(value is not None for value in values) else None
+
+
+def _merge_keyed_list(
+    base: list,
+    upstream: list,
+    incoming: list,
+    field: str,
+    path: tuple[str, ...],
+) -> list:
+    keys = KEYED_LIST_FIELDS[field]
+    indexes = []
+    order = []
+    for values in (base, upstream, incoming):
+        index = {}
+        for item in values:
+            identity = _item_identity(item, keys)
+            if identity is None:
+                return deepcopy(incoming)
+            index[identity] = item
+            if identity not in order:
+                order.append(identity)
+        indexes.append(index)
+    base_index, upstream_index, incoming_index = indexes
+    return [
+        _merge_json_value(
+            base_index.get(identity, MISSING),
+            upstream_index.get(identity, MISSING),
+            incoming_index.get(identity, MISSING),
+            field,
+            (*path, "/".join(str(value) for value in identity)),
+        )
+        for identity in order
+        if identity in upstream_index or identity in incoming_index
+    ]
+
+
+def _merge_json_value(
+    base: object,
+    upstream: object,
+    incoming: object,
+    field: str,
+    path: tuple[str, ...],
+) -> object:
+    """Loss-resistant three-way merge for generated publication JSON.
+
+    ``upstream`` is origin/main (morning/official supplements) and
+    ``incoming`` is the LIVE commit being replayed. Missing objects are kept
+    when the other publisher still has them; generated publication conflicts
+    must never delete predictions, history, or supplement domains.
+    """
+    if upstream is MISSING:
+        return deepcopy(incoming)
+    if incoming is MISSING:
+        return deepcopy(upstream)
+    if upstream == incoming:
+        return deepcopy(upstream)
+    if base is not MISSING:
+        if incoming == base:
+            return deepcopy(upstream)
+        if upstream == base:
+            return deepcopy(incoming)
+
+    if isinstance(upstream, dict) and isinstance(incoming, dict):
+        base_dict = base if isinstance(base, dict) else {}
+        merged = {}
+        for key in dict.fromkeys((*upstream.keys(), *incoming.keys())):
+            merged[key] = _merge_json_value(
+                base_dict.get(key, MISSING),
+                upstream.get(key, MISSING),
+                incoming.get(key, MISSING),
+                key,
+                (*path, key),
+            )
+        return merged
+
+    if isinstance(upstream, list) and isinstance(incoming, list):
+        base_list = base if isinstance(base, list) else []
+        if field in KEYED_LIST_FIELDS:
+            return _merge_keyed_list(base_list, upstream, incoming, field, path)
+        if "history" in field.lower():
+            merged = deepcopy(upstream)
+            for item in incoming:
+                if item not in merged:
+                    merged.append(deepcopy(item))
+            return merged
+        if field in UPSTREAM_OWNED_KEYS or field.startswith("boaters_"):
+            return deepcopy(upstream)
+        return deepcopy(incoming)
+
+    if field in {"updatedAt", "updated_at", "fetched_at"}:
+        if isinstance(upstream, str) and isinstance(incoming, str):
+            return max(upstream, incoming)
+    if field in UPSTREAM_OWNED_KEYS or field.startswith("boaters_"):
+        return deepcopy(upstream)
+    return deepcopy(incoming)
+
+
+def merge_generated_json(base: dict, upstream: dict, incoming: dict) -> dict:
+    merged = _merge_json_value(base, upstream, incoming, "", ())
+    if not isinstance(merged, dict):
+        raise ValueError("publisher_merged_object_required")
+    return merged
+
+
+def resolve_generated_json_rebase(repo_root: Path) -> tuple[bool, str]:
+    """Continue a rebase across generated manifest and venue conflicts.
 
     Morning publication and LIVE publication both advance the shared manifest
-    and venue latest files. Retain the newer day, or the newer timestamp when
-    otherwise identical same-day manifests meet.
+    and venue files. Three-way merge their independent domains so same-day
+    official supplements cannot remove LIVE predictions/history and LIVE
+    updates cannot roll back newly validated supplements.
     """
     while True:
         conflicts = run(
@@ -69,15 +198,18 @@ def resolve_timestamp_only_manifest_rebase(repo_root: Path) -> tuple[bool, str]:
         conflict_paths = conflicts.stdout.splitlines()
         for conflict_path in conflict_paths:
             if conflict_path != "data/manifest.json" and not re.fullmatch(
-                r"data/venues/[a-z0-9_-]+/latest\.json",
+                r"data/venues/[a-z0-9_-]+/(?:latest|[0-9]{8})\.json",
                 conflict_path,
             ):
                 return False, f"publisher_rebase_conflict_unsafe: {conflict_path}"
 
-            versions: list[tuple[str, dict]] = []
-            for stage_no in (2, 3):
+            versions: list[dict] = []
+            for stage_no in (1, 2, 3):
                 shown = run(["git", "show", f":{stage_no}:{conflict_path}"], repo_root)
                 if shown.returncode:
+                    if stage_no == 1:
+                        versions.append({})
+                        continue
                     return False, shown.stderr.strip() or "publisher_stage_read_failed"
                 try:
                     payload = json.loads(shown.stdout)
@@ -85,34 +217,19 @@ def resolve_timestamp_only_manifest_rebase(repo_root: Path) -> tuple[bool, str]:
                     return False, f"publisher_stage_invalid: {exc}"
                 if not isinstance(payload, dict):
                     return False, "publisher_stage_object_required"
-                versions.append((shown.stdout, payload))
+                versions.append(payload)
 
-            dates = [payload.get("date") for _text, payload in versions]
+            base, upstream, incoming = versions
+            dates = [value.get("date") for value in (upstream, incoming)]
             if all(isinstance(value, str) for value in dates) and dates[0] != dates[1]:
-                selected_text, _selected = max(
-                    versions,
-                    key=lambda item: item[1]["date"],
-                )
-            elif conflict_path == "data/manifest.json":
-                if not all(
-                    isinstance(payload.get("updatedAt"), str)
-                    for _text, payload in versions
-                ):
-                    return False, "publisher_manifest_updated_at_missing"
-                left = deepcopy(versions[0][1])
-                right = deepcopy(versions[1][1])
-                left.pop("updatedAt", None)
-                right.pop("updatedAt", None)
-                if left != right:
-                    return False, "publisher_manifest_conflict_not_timestamp_only"
-                selected_text, _selected = max(
-                    versions,
-                    key=lambda item: item[1]["updatedAt"],
-                )
+                merged = deepcopy(max((upstream, incoming), key=lambda item: item["date"]))
             else:
-                return False, f"publisher_latest_same_day_conflict: {conflict_path}"
+                try:
+                    merged = merge_generated_json(base, upstream, incoming)
+                except (TypeError, ValueError) as exc:
+                    return False, f"publisher_generated_merge_failed: {exc}"
 
-            (repo_root / conflict_path).write_text(selected_text, encoding="utf-8")
+            atomic_write_json(repo_root / conflict_path, merged)
             added = run(["git", "add", conflict_path], repo_root)
             if added.returncode:
                 return False, added.stderr.strip() or "publisher_conflict_add_failed"
@@ -138,7 +255,7 @@ def rebase_onto_origin_main(repo_root: Path) -> tuple[bool, str]:
         return True, rebased.stdout.strip()
 
     conflict_message = (rebased.stdout + rebased.stderr).strip()
-    resolved, resolved_message = resolve_timestamp_only_manifest_rebase(repo_root)
+    resolved, resolved_message = resolve_generated_json_rebase(repo_root)
     if resolved:
         return True, resolved_message
     aborted = run(["git", "rebase", "--abort"], repo_root)

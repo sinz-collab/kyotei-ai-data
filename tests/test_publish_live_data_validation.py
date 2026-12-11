@@ -16,6 +16,7 @@ if str(SCRIPTS) not in sys.path:
 from publish_live_data import (
     generated_publish_paths,
     isolate_invalid_staged_json,
+    merge_generated_json,
     rebase_onto_origin_main,
     validate_staged_json,
 )
@@ -273,6 +274,134 @@ class StagedJsonValidationTest(unittest.TestCase):
                 ).stdout,
                 "",
             )
+
+    def test_three_way_merge_preserves_live_and_official_domains(self) -> None:
+        base = {
+            "date": "2026-12-11",
+            "races": [{
+                "race": 1,
+                "prediction": {"status": "ready", "revision": 1},
+                "racers": [{"lane": 1, "player_id": 1001, "avg_st": ".15"}],
+            }],
+        }
+        upstream = json.loads(json.dumps(base))
+        upstream["races"][0]["racers"][0].update({
+            "official_course_st_3m": {"average_st": 0.12},
+            "boaters_nigashi_rate": 66.7,
+        })
+        incoming = json.loads(json.dumps(base))
+        incoming["races"][0]["prediction"] = {"status": "ready", "revision": 2}
+        incoming["races"][0]["predictionHistory"] = [{"revision": 1}, {"revision": 2}]
+
+        merged = merge_generated_json(base, upstream, incoming)
+        race = merged["races"][0]
+
+        self.assertEqual(race["prediction"]["revision"], 2)
+        self.assertEqual(len(race["predictionHistory"]), 2)
+        self.assertEqual(
+            race["racers"][0]["official_course_st_3m"]["average_st"],
+            0.12,
+        )
+        self.assertEqual(race["racers"][0]["boaters_nigashi_rate"], 66.7)
+
+    def test_rebase_merges_same_day_manifest_latest_and_dated_json(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            remote = root / "remote.git"
+            local = root / "local"
+            upstream = root / "upstream"
+            subprocess.run(
+                ["git", "init", "--bare", remote],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            for clone in (local, upstream):
+                subprocess.run(
+                    ["git", "clone", remote, clone],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                self.run_git(clone, "config", "user.name", "test")
+                self.run_git(clone, "config", "user.email", "test@example.com")
+
+            base_manifest = {
+                "date": "2026-12-11",
+                "updatedAt": "2026-12-11T19:53:00+09:00",
+                "venues": [{"slug": "wakamatsu", "open": True, "predictionStatus": "ready"}],
+            }
+            base_venue = {
+                "venueId": "wakamatsu",
+                "date": "2026-12-11",
+                "races": [{
+                    "race": 12,
+                    "prediction": {"revision": 1},
+                    "racers": [{"lane": 1, "player_id": 1001}],
+                }],
+            }
+            manifest = local / "data" / "manifest.json"
+            dated = local / "data" / "venues" / "wakamatsu" / "20261211.json"
+            latest = dated.with_name("latest.json")
+            for path, payload in (
+                (manifest, base_manifest),
+                (dated, base_venue),
+                (latest, base_venue),
+            ):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(payload), encoding="utf-8")
+            self.run_git(local, "add", "data")
+            self.run_git(local, "commit", "-m", "base")
+            self.run_git(local, "push", "origin", "HEAD:main")
+            self.run_git(upstream, "fetch", "origin", "main")
+            self.run_git(upstream, "checkout", "-B", "main", "origin/main")
+
+            live_manifest = json.loads(json.dumps(base_manifest))
+            live_manifest["updatedAt"] = "2026-12-11T19:54:13+09:00"
+            live_manifest["venues"][0]["lastLiveRace"] = 12
+            live_venue = json.loads(json.dumps(base_venue))
+            live_venue["races"][0]["prediction"] = {"revision": 2}
+            live_venue["races"][0]["predictionHistory"] = [{"revision": 1}, {"revision": 2}]
+            for path, payload in ((manifest, live_manifest), (dated, live_venue), (latest, live_venue)):
+                path.write_text(json.dumps(payload), encoding="utf-8")
+            self.run_git(local, "add", "data")
+            self.run_git(local, "commit", "-m", "live")
+
+            official_manifest = json.loads(json.dumps(base_manifest))
+            official_manifest["updatedAt"] = "2026-12-11T20:00:04+09:00"
+            official_manifest["venues"][0]["officialSupplement"] = "complete"
+            official_venue = json.loads(json.dumps(base_venue))
+            official_venue["races"][0]["racers"][0]["official_course_st_3m"] = {
+                "average_st": 0.12,
+            }
+            upstream_manifest = upstream / "data" / "manifest.json"
+            upstream_dated = upstream / "data" / "venues" / "wakamatsu" / "20261211.json"
+            upstream_latest = upstream_dated.with_name("latest.json")
+            for path, payload in (
+                (upstream_manifest, official_manifest),
+                (upstream_dated, official_venue),
+                (upstream_latest, official_venue),
+            ):
+                path.write_text(json.dumps(payload), encoding="utf-8")
+            self.run_git(upstream, "add", "data")
+            self.run_git(upstream, "commit", "-m", "official")
+            self.run_git(upstream, "push", "origin", "HEAD:main")
+
+            succeeded, message = rebase_onto_origin_main(local)
+
+            self.assertTrue(succeeded, message)
+            merged_manifest = json.loads(manifest.read_text(encoding="utf-8"))
+            self.assertEqual(merged_manifest["updatedAt"], "2026-12-11T20:00:04+09:00")
+            self.assertEqual(merged_manifest["venues"][0]["lastLiveRace"], 12)
+            self.assertEqual(merged_manifest["venues"][0]["officialSupplement"], "complete")
+            for path in (dated, latest):
+                race = json.loads(path.read_text(encoding="utf-8"))["races"][0]
+                self.assertEqual(race["prediction"]["revision"], 2)
+                self.assertEqual(len(race["predictionHistory"]), 2)
+                self.assertEqual(
+                    race["racers"][0]["official_course_st_3m"]["average_st"],
+                    0.12,
+                )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,13 @@
+[Unit]
+Description=Check SINZ EDGE LIVE publication every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+Persistent=true
+Unit=sinz-live-publication-watchdog.service
+
+[Install]
+WantedBy=timers.target
+
