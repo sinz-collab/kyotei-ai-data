@@ -53,11 +53,11 @@ def repository_is_clean(repo_root: Path) -> bool:
 
 
 def resolve_timestamp_only_manifest_rebase(repo_root: Path) -> tuple[bool, str]:
-    """Continue a rebase when only manifest.updatedAt conflicts.
+    """Continue a rebase across safe generated-summary conflicts.
 
     Morning publication and LIVE publication both advance the shared manifest
-    timestamp.  When their otherwise identical manifests meet, retain the
-    newer timestamp instead of leaving every later LIVE commit queued.
+    and venue latest files. Retain the newer day, or the newer timestamp when
+    otherwise identical same-day manifests meet.
     """
     while True:
         conflicts = run(
@@ -67,40 +67,55 @@ def resolve_timestamp_only_manifest_rebase(repo_root: Path) -> tuple[bool, str]:
         if conflicts.returncode:
             return False, conflicts.stderr.strip() or "publisher_conflict_list_failed"
         conflict_paths = conflicts.stdout.splitlines()
-        if conflict_paths != ["data/manifest.json"]:
-            return False, "publisher_rebase_conflict_not_timestamp_only"
+        for conflict_path in conflict_paths:
+            if conflict_path != "data/manifest.json" and not re.fullmatch(
+                r"data/venues/[a-z0-9_-]+/latest\.json",
+                conflict_path,
+            ):
+                return False, f"publisher_rebase_conflict_unsafe: {conflict_path}"
 
-        versions: list[tuple[str, dict]] = []
-        for stage in (":2:data/manifest.json", ":3:data/manifest.json"):
-            shown = run(["git", "show", stage], repo_root)
-            if shown.returncode:
-                return False, shown.stderr.strip() or "publisher_manifest_stage_read_failed"
-            try:
-                payload = json.loads(shown.stdout)
-            except json.JSONDecodeError as exc:
-                return False, f"publisher_manifest_stage_invalid: {exc}"
-            if not isinstance(payload, dict) or not isinstance(payload.get("updatedAt"), str):
-                return False, "publisher_manifest_updated_at_missing"
-            versions.append((shown.stdout, payload))
+            versions: list[tuple[str, dict]] = []
+            for stage_no in (2, 3):
+                shown = run(["git", "show", f":{stage_no}:{conflict_path}"], repo_root)
+                if shown.returncode:
+                    return False, shown.stderr.strip() or "publisher_stage_read_failed"
+                try:
+                    payload = json.loads(shown.stdout)
+                except json.JSONDecodeError as exc:
+                    return False, f"publisher_stage_invalid: {exc}"
+                if not isinstance(payload, dict):
+                    return False, "publisher_stage_object_required"
+                versions.append((shown.stdout, payload))
 
-        left = deepcopy(versions[0][1])
-        right = deepcopy(versions[1][1])
-        left.pop("updatedAt", None)
-        right.pop("updatedAt", None)
-        if left != right:
-            return False, "publisher_manifest_conflict_not_timestamp_only"
+            dates = [payload.get("date") for _text, payload in versions]
+            if all(isinstance(value, str) for value in dates) and dates[0] != dates[1]:
+                selected_text, _selected = max(
+                    versions,
+                    key=lambda item: item[1]["date"],
+                )
+            elif conflict_path == "data/manifest.json":
+                if not all(
+                    isinstance(payload.get("updatedAt"), str)
+                    for _text, payload in versions
+                ):
+                    return False, "publisher_manifest_updated_at_missing"
+                left = deepcopy(versions[0][1])
+                right = deepcopy(versions[1][1])
+                left.pop("updatedAt", None)
+                right.pop("updatedAt", None)
+                if left != right:
+                    return False, "publisher_manifest_conflict_not_timestamp_only"
+                selected_text, _selected = max(
+                    versions,
+                    key=lambda item: item[1]["updatedAt"],
+                )
+            else:
+                return False, f"publisher_latest_same_day_conflict: {conflict_path}"
 
-        selected_text, _selected = max(
-            versions,
-            key=lambda item: item[1]["updatedAt"],
-        )
-        (repo_root / "data" / "manifest.json").write_text(
-            selected_text,
-            encoding="utf-8",
-        )
-        added = run(["git", "add", "data/manifest.json"], repo_root)
-        if added.returncode:
-            return False, added.stderr.strip() or "publisher_manifest_add_failed"
+            (repo_root / conflict_path).write_text(selected_text, encoding="utf-8")
+            added = run(["git", "add", conflict_path], repo_root)
+            if added.returncode:
+                return False, added.stderr.strip() or "publisher_conflict_add_failed"
         continued = run(
             ["git", "-c", "core.editor=true", "rebase", "--continue"],
             repo_root,
@@ -534,10 +549,10 @@ def main() -> int:
                 print(str(exc), file=sys.stderr)
                 return 1
             if clean_before_publish:
-                pulled = run(["git", "pull", "--ff-only", "origin", "main"], publish_repo)
-                if pulled.returncode:
-                    print(pulled.stderr, file=sys.stderr)
-                    return pulled.returncode
+                rebased, rebase_message = rebase_onto_origin_main(publish_repo)
+                if not rebased:
+                    print(rebase_message, file=sys.stderr)
+                    return 1
             else:
                 print(
                     "Publisher has local generated changes; deferring upstream "
