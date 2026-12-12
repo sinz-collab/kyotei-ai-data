@@ -30,6 +30,10 @@ from wakamatsu_v2_1_adjustments import (
     apply_v21_adjustments,
 )
 from wakamatsu_fly_tickets_v1 import apply_wakamatsu_fly_v1
+from wakamatsu_motor_power_v02 import (
+    calculate_motor_power_v02,
+    selected_model as selected_motor_power_model,
+)
 
 
 def number(value: Any, default: float | None = 0.0) -> float | None:
@@ -429,10 +433,15 @@ def meeting_runs(racer: dict) -> list[dict]:
     return result
 
 
-def morning_slit_display(race: dict, race_input: dict) -> dict:
+def morning_slit_display(
+    race: dict,
+    race_input: dict,
+    meeting_form_audit: list[dict] | None = None,
+) -> dict:
     """Display-only morning ST/motor rows; never consumed by prediction logic."""
     racers = {integer(row.get("lane")): row for row in race.get("racers") or []}
     rows = []
+    v02_rows = []
     for boat in race_input.get("boats") or []:
         lane = integer(boat.get("lane"))
         racer = racers.get(lane, {})
@@ -475,6 +484,13 @@ def morning_slit_display(race: dict, race_input: dict) -> dict:
         score = max(0.0, min(100.0, 50.0 + 7.0 * recent_score + (14.0 * cumulative if cumulative is not None else 0.0))) if available else None
         thresholds = ((85, "S+"), (78, "S"), (71, "S-"), (64, "A+"), (58, "A"), (52, "A-"), (46, "B+"), (40, "B"), (34, "B-"), (28, "C+"), (21, "C"), (0, "C-"))
         grade = next((label for threshold, label in thresholds if score is not None and score >= threshold), None)
+        v02_rows.append({
+            "lane": lane,
+            "motor2": m2,
+            "motor3": m3,
+            "recent2": r2,
+            "recent3": r3,
+        })
         rows.append({
             "lane": lane, "entryCourse": course,
             "predictedSt": None if predicted is None else round(predicted, 4),
@@ -486,6 +502,21 @@ def morning_slit_display(race: dict, race_input: dict) -> dict:
                 "stage": "morning",
             },
         })
+    if selected_motor_power_model() == "v0.2":
+        motor_power = calculate_motor_power_v02(
+            v02_rows,
+            meeting_form_audit,
+            live=False,
+        )
+        for row in rows:
+            row["motorPower"] = motor_power.get(integer(row.get("lane")), {
+                "grade": None,
+                "score": None,
+                "available": False,
+                "source": "insufficient",
+                "stage": "morning",
+                "modelVersion": "wakamatsu_motor_power_v0.2",
+            })
     return {
         "status": "complete", "scope": "wakamatsu_display_only",
         "modelVersion": "wakamatsu_display_metrics_v1", "entryOrder": LANES,
@@ -743,7 +774,6 @@ def apply_wakamatsu_v2(payload: dict, target_date: str) -> dict:
             race_no = integer(race.get("race"))
             try:
                 race_input, unresolved = build_engine_input(payload, race, resolver)
-                morning_display = morning_slit_display(race, race_input)
                 ready, missing_final_inputs = final_inputs_ready(race)
                 existing_pre = race.get("predictionPre")
 
@@ -793,6 +823,11 @@ def apply_wakamatsu_v2(payload: dict, target_date: str) -> dict:
                             "exhibition_entries",
                             "exhibition_times",
                         ]
+                    morning_display = morning_slit_display(
+                        race,
+                        race_input,
+                        existing_pre.get("meetingFormAudit") or [],
+                    )
                     existing_pre["wakamatsuSlitDisplay"] = deepcopy(morning_display)
                     probability_review = {}
                     for lane in LANES:
@@ -868,6 +903,11 @@ def apply_wakamatsu_v2(payload: dict, target_date: str) -> dict:
                     pre_prediction["phase"] = "pre"
                     pre_prediction["finalPredictionStatus"] = "waiting_live_data"
                     pre_prediction["missingFinalInputs"] = missing_final_inputs
+                    morning_display = morning_slit_display(
+                        race,
+                        race_input,
+                        pre_prediction.get("meetingFormAudit") or [],
+                    )
                     pre_prediction["wakamatsuSlitDisplay"] = deepcopy(morning_display)
 
                     race["predictionPre"] = pre_prediction

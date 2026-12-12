@@ -23,6 +23,10 @@ if str(REPO_ROOT) not in sys.path:
 from engines.wakamatsu_fly_v1_0 import engine as rc_engine  # noqa: E402
 from automation.apply_wakamatsu_v2 import atomic_write_json  # noqa: E402
 from automation.wakamatsu_fly_tickets_v1 import fly_level, normalize_event_type  # noqa: E402
+from automation.wakamatsu_motor_power_v02 import (  # noqa: E402
+    calculate_motor_power_v02,
+    selected_model as selected_motor_power_model,
+)
 
 
 MODEL_NAME = rc_engine.VERSION
@@ -467,9 +471,28 @@ def build_rc1_attack_map(
     prior_st: dict[int, list[float]],
     order: list[int],
     rc_result: dict[str, Any],
+    meeting_form_audit: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Expose display-only RC1 internals without changing any prediction output."""
     by_lane: dict[int, dict[str, Any]] = {}
+    power_rows = []
+    for source in boats:
+        recent = source.get("モーター直近")
+        recent = recent if isinstance(recent, dict) and recent.get("available") is True else {}
+        power_rows.append({
+            "lane": source.get("艇番"),
+            "motor2": source.get("モーター2連率"),
+            "motor3": source.get("モーター3連率"),
+            "recent2": recent.get("top2_rate"),
+            "recent3": recent.get("top3_rate"),
+            "turn": source.get("オリジナル回り足"),
+            "lap": source.get("オリジナル一周"),
+        })
+    v02_motor_power = calculate_motor_power_v02(
+        power_rows,
+        meeting_form_audit,
+        live=True,
+    ) if selected_motor_power_model() == "v0.2" else {}
     course_by_lane = {lane: course for course, lane in enumerate(order, 1)}
     for source in boats:
         lane = int(source["艇番"])
@@ -479,7 +502,11 @@ def build_rc1_attack_map(
         by_lane[lane] = {
             **source, "predictedSt": st, "predictedStSource": st_source,
             "predictedStImputed": st_imputed, "predictedStInputs": st_inputs,
-            "motorPower": _motor_power(source),
+            "motorPower": (
+                v02_motor_power.get(lane)
+                if selected_motor_power_model() == "v0.2"
+                else _motor_power(source)
+            ),
         }
 
     comparisons = []
@@ -580,7 +607,13 @@ def evaluate_race(payload: dict[str, Any], race: dict[str, Any]) -> dict[str, An
         "rcHeadFlyProbabilityPct": rc_pct,
         "rcCompleteFlyProbabilityPct": rc_complete_pct,
         "deltaPctPoints": None if legacy is None else round(rc_pct - legacy, 6),
-        "attackMap": build_rc1_attack_map(boats, prior_st, order, result),
+        "attackMap": build_rc1_attack_map(
+            boats,
+            prior_st,
+            order,
+            result,
+            ((race.get("predictionFinal") or {}).get("meetingFormAudit") or []),
+        ),
         "rc": result,
     }
 
