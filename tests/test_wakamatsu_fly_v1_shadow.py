@@ -13,12 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "automation"))
 
 from run_wakamatsu_fly_v1_shadow import (  # noqa: E402
+    _effective_st,
+    _motor_power,
     build_model_input,
     build_shadow_report,
     evaluate_race,
     run_production,
     run_shadow,
 )
+from apply_wakamatsu_v2 import morning_slit_display  # noqa: E402
 
 
 def course_stats() -> dict:
@@ -125,6 +128,60 @@ def payload() -> dict:
 
 
 class WakamatsuFlyV1ShadowTests(unittest.TestCase):
+    def test_morning_display_publishes_six_absolute_motor_grades(self):
+        source = race()
+        engine_boats = []
+        for racer in source["racers"]:
+            racer.update({
+                "motor_2": 40, "motor_3": 55,
+                "motor_recent": {"available": True, "top2_rate": 40,
+                                 "top3_rate": 55, "avg_exhibition_rank": 3.5,
+                                 "finishes": [2, 3, 4]},
+            })
+            engine_boats.append({
+                "lane": racer["lane"], "entry_course": racer["lane"],
+                "avg_st": racer["avg_st"], "meeting_runs": [{"st": 0.18}],
+            })
+        display = morning_slit_display(source, {"boats": engine_boats})
+        self.assertEqual(display["scope"], "wakamatsu_display_only")
+        self.assertEqual(len(display["boats"]), 6)
+        self.assertTrue(all(row["motorPower"]["stage"] == "morning" for row in display["boats"]))
+
+    def test_st_fallback_order_and_missing_zero_semantics(self):
+        boat = {
+            "平均ST": "-", "展示ST": 0.08,
+            "コース別成績JSON": {"5": {"avg_st": 0.19}},
+        }
+        value, source, imputed, inputs = _effective_st(boat, [0.21, 0.17], 5)
+        self.assertAlmostEqual(value, 0.19)
+        self.assertEqual(source, "meeting_avg_st")
+        self.assertTrue(imputed)
+        self.assertEqual(inputs["meetingSamples"], 2)
+
+        value, source, imputed, _ = _effective_st(boat, [], 5)
+        self.assertEqual((value, source, imputed), (0.19, "course_6m_avg_st", True))
+        boat["コース別成績JSON"] = {}
+        value, source, _, inputs = _effective_st(boat, [], 5)
+        self.assertEqual(source, "exhibition_st_estimate")
+        self.assertNotEqual(value, boat["展示ST"])
+        boat["展示ST"] = 0.0
+        value, source, _, inputs = _effective_st(boat, [], 5)
+        self.assertEqual(source, "wakamatsu_course_avg_st")
+        self.assertIsNone(inputs["exhibitionSt"])
+
+    def test_motor_power_uses_absolute_twelve_grade_scale(self):
+        strong = {
+            "モーター2連率": 65, "モーター3連率": 80,
+            "モーター直近": {"available": True, "top2_rate": 70, "top3_rate": 90,
+                              "avg_exhibition_rank": 1.5, "finishes": [1, 1, 2, 1, 2]},
+            "展示タイム": 6.72, "オリジナル直線": 5.90,
+            "オリジナル回り足": 5.50, "オリジナル一周": 36.40,
+        }
+        result = _motor_power(strong)
+        self.assertIn(result["grade"], {"S+", "S", "S-", "A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-"})
+        self.assertEqual(result["stage"], "live")
+        self.assertEqual(_motor_power({})["available"], False)
+
     def test_maps_saved_live_fields_and_compares_legacy_without_selecting_rc(self):
         source = payload()
         before = deepcopy(source)
@@ -142,6 +199,9 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
         self.assertEqual(len(attack["pairComparisons"]), 15)
         self.assertEqual(len(attack["boats"]), 6)
         self.assertTrue(all(boat["predictedSt"] is not None for boat in attack["boats"]))
+        self.assertTrue(all("predictedStSource" in boat for boat in attack["boats"]))
+        self.assertTrue(all("predictedStImputed" in boat for boat in attack["boats"]))
+        self.assertTrue(all("motorPower" in boat for boat in attack["boats"]))
         self.assertAlmostEqual(
             attack["lane1Defense"] + attack["headFlyProbability"], 100.0, places=6
         )

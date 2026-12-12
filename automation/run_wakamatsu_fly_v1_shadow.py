@@ -28,6 +28,20 @@ from automation.wakamatsu_fly_tickets_v1 import fly_level, normalize_event_type 
 MODEL_NAME = rc_engine.VERSION
 SHADOW_SCHEMA = "wakamatsu_fly_v1_shadow_v1"
 LEGACY_COURSE_SNAPSHOT_AS_OF = "2026-10-20"
+WAKAMATSU_COURSE_AVG_ST = {
+    1: 0.153966,
+    2: 0.160921,
+    3: 0.154791,
+    4: 0.156314,
+    5: 0.161681,
+    6: 0.170850,
+}
+MOTOR_GRADES = (
+    (85.0, "S+"), (78.0, "S"), (71.0, "S-"),
+    (64.0, "A+"), (58.0, "A"), (52.0, "A-"),
+    (46.0, "B+"), (40.0, "B"), (34.0, "B-"),
+    (28.0, "C+"), (21.0, "C"), (0.0, "C-"),
+)
 
 
 class AdapterFallback(ValueError):
@@ -277,6 +291,10 @@ def build_model_input(
             "オリジナル一周": original_entry.get("lap_time"),
             "展示ST": _first(ex, "start_raw", "start_time", "exhibition_st", "st"),
             "コース別成績JSON": _course_snapshot(payload, race, racer, lane),
+            "モーター2連率": racer.get("motor_2"),
+            "モーター3連率": racer.get("motor_3"),
+            "モーター直近": racer.get("motor_recent"),
+            "節間走": racer.get("season_groups"),
         })
         prior_st[lane] = _prior_st(racer, event_day)
     return race_input, boats, prior_st, order
@@ -306,12 +324,114 @@ def _public_rc1_score(value: float | None) -> float | None:
     return None if clipped is None else round((clipped + 2.0) * 25.0, 2)
 
 
-def _effective_st(boat: dict[str, Any], prior: list[float]) -> float | None:
-    normal = _number(boat.get("平均ST"))
-    valid_prior = [value for value in (_number(item) for item in prior) if value is not None and value >= 0]
-    if normal is None:
+def _valid_st(value: Any) -> float | None:
+    parsed = _number(value)
+    return parsed if parsed is not None and 0.01 <= parsed <= 0.40 else None
+
+
+def _course_st(boat: dict[str, Any], course: int) -> float | None:
+    snapshot = boat.get("コース別成績JSON")
+    if isinstance(snapshot, str):
+        try:
+            snapshot = json.loads(snapshot)
+        except (TypeError, ValueError):
+            return None
+    if not isinstance(snapshot, dict):
         return None
-    return 0.75 * normal + 0.25 * (sum(valid_prior) / len(valid_prior)) if valid_prior else normal
+    row = snapshot.get(str(course), snapshot.get(course))
+    return _valid_st((row or {}).get("avg_st")) if isinstance(row, dict) else None
+
+
+def _effective_st(
+    boat: dict[str, Any], prior: list[float], course: int
+) -> tuple[float | None, str | None, bool, dict[str, Any]]:
+    """Resolve ST without ever treating missing/invalid data as a real zero."""
+    normal = _valid_st(boat.get("平均ST"))
+    valid_prior = [value for value in (_valid_st(item) for item in prior) if value is not None]
+    meeting = sum(valid_prior) / len(valid_prior) if valid_prior else None
+    course_six_month = _course_st(boat, course)
+    exhibition = _valid_st(boat.get("展示ST"))
+    venue_course = WAKAMATSU_COURSE_AVG_ST.get(course)
+    # Preserve the pre-fix calculation exactly whenever normal ST exists.
+    current_st = (
+        0.75 * normal + 0.25 * meeting
+        if normal is not None and meeting is not None else normal
+    )
+    candidates = {
+        "normal_avg_st": current_st,
+        "meeting_avg_st": meeting,
+        "course_6m_avg_st": course_six_month,
+        # A single exhibition ST is deliberately shrunk 65% toward the
+        # historical Wakamatsu course mean; it is never copied directly.
+        "exhibition_st_estimate": (
+            0.65 * venue_course + 0.35 * exhibition
+            if exhibition is not None and venue_course is not None else None
+        ),
+        "wakamatsu_course_avg_st": venue_course,
+    }
+    source = next((key for key, value in candidates.items() if value is not None), None)
+    value = candidates.get(source) if source else None
+    return value, source, source not in (None, "normal_avg_st"), {
+        "normalAvgSt": normal,
+        "currentFormulaSt": current_st,
+        "meetingAvgSt": meeting,
+        "meetingSamples": len(valid_prior),
+        "course6mAvgSt": course_six_month,
+        "exhibitionSt": exhibition,
+        "wakamatsuCourseAvgSt": venue_course,
+    }
+
+
+def _motor_power(boat: dict[str, Any]) -> dict[str, Any]:
+    """Display-only absolute motor evaluation based on the existing motor score."""
+    recent = boat.get("モーター直近")
+    recent = recent if isinstance(recent, dict) and recent.get("available") is True else {}
+    m2, m3 = _number(boat.get("モーター2連率")), _number(boat.get("モーター3連率"))
+    r2, r3 = _number(recent.get("top2_rate")), _number(recent.get("top3_rate"))
+    exhibition_rank = _number(recent.get("avg_exhibition_rank"))
+    available = any(value is not None for value in (m2, m3, r2, r3, exhibition_rank))
+    if not available:
+        return {"grade": None, "score": None, "available": False, "source": "insufficient"}
+
+    # Reuse the production Fukuoka motor-grade components, then add the
+    # Wakamatsu engine's absolute cumulative-rate component and live foot.
+    recent_score = 0.0
+    if r2 is not None:
+        recent_score += max(-1.2, min(1.2, (r2 - 33.0) / 30.0)) * 1.50
+    if r3 is not None:
+        recent_score += max(-1.2, min(1.2, (r3 - 50.0) / 35.0)) * 1.20
+    if exhibition_rank is not None:
+        recent_score += max(-1.0, min(1.0, (4.0 - exhibition_rank) / 2.5)) * 0.80
+    finishes = [int(value) for value in recent.get("finishes") or [] if str(value).isdigit() and 1 <= int(value) <= 6]
+    if finishes:
+        recent_average = sum(finishes[-5:]) / len(finishes[-5:])
+        recent_score += max(-1.0, min(1.0, (3.5 - recent_average) / 2.5)) * 0.80
+    cumulative = None
+    if m2 is not None or m3 is not None:
+        cumulative = max(-1.0, min(1.0, (((m2 or 35.0) - 35.0) / 12.0) * 0.58 + (((m3 or 52.0) - 52.0) / 16.0) * 0.42))
+    live_parts = []
+    for key, baseline, scale in (("展示タイム", 6.85, 0.12), ("オリジナル直線", 6.00, 0.15), ("オリジナル回り足", 5.60, 0.15), ("オリジナル一周", 36.80, 0.45)):
+        value = _number(boat.get(key))
+        if value is not None:
+            live_parts.append(max(-1.0, min(1.0, (baseline - value) / scale)))
+    live = sum(live_parts) / len(live_parts) if live_parts else None
+    score = 50.0 + 7.0 * recent_score
+    if cumulative is not None:
+        score += 14.0 * cumulative
+    if live is not None:
+        score += 8.0 * live
+    score = round(max(0.0, min(100.0, score)), 1)
+    grade = next(label for threshold, label in MOTOR_GRADES if score >= threshold)
+    return {
+        "grade": grade, "score": score, "available": True,
+        "source": "existing_motor_grade_extended_absolute_v1",
+        "stage": "live" if live is not None else "morning",
+        "components": {
+            "cumulative": None if cumulative is None else round(cumulative, 4),
+            "recent10": round(recent_score, 4),
+            "liveFoot": None if live is None else round(live, 4),
+        },
+    }
 
 
 def _rc1_pair_score(inside: dict[str, Any], outside: dict[str, Any]) -> dict[str, float | None]:
@@ -349,9 +469,17 @@ def build_rc1_attack_map(
 ) -> dict[str, Any]:
     """Expose display-only RC1 internals without changing any prediction output."""
     by_lane: dict[int, dict[str, Any]] = {}
+    course_by_lane = {lane: course for course, lane in enumerate(order, 1)}
     for source in boats:
         lane = int(source["艇番"])
-        by_lane[lane] = {**source, "predictedSt": _effective_st(source, prior_st.get(lane, []))}
+        st, st_source, st_imputed, st_inputs = _effective_st(
+            source, prior_st.get(lane, []), course_by_lane[lane]
+        )
+        by_lane[lane] = {
+            **source, "predictedSt": st, "predictedStSource": st_source,
+            "predictedStImputed": st_imputed, "predictedStInputs": st_inputs,
+            "motorPower": _motor_power(source),
+        }
 
     comparisons = []
     for inside_course in range(1, 7):
@@ -377,6 +505,10 @@ def build_rc1_attack_map(
             "lane": lane,
             "entryCourse": course,
             "predictedSt": None if by_lane[lane]["predictedSt"] is None else round(float(by_lane[lane]["predictedSt"]), 4),
+            "predictedStSource": by_lane[lane]["predictedStSource"],
+            "predictedStImputed": by_lane[lane]["predictedStImputed"],
+            "predictedStInputs": by_lane[lane]["predictedStInputs"],
+            "motorPower": by_lane[lane]["motorPower"],
             "attack": _public_rc1_score(attack_raw),
             "wall": _public_rc1_score(wall_raw),
             "attackRaw": None if attack_raw is None else round(float(attack_raw), 4),

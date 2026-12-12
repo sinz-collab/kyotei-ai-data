@@ -429,6 +429,70 @@ def meeting_runs(racer: dict) -> list[dict]:
     return result
 
 
+def morning_slit_display(race: dict, race_input: dict) -> dict:
+    """Display-only morning ST/motor rows; never consumed by prediction logic."""
+    racers = {integer(row.get("lane")): row for row in race.get("racers") or []}
+    rows = []
+    for boat in race_input.get("boats") or []:
+        lane = integer(boat.get("lane"))
+        racer = racers.get(lane, {})
+        course = integer(boat.get("entry_course"), lane)
+        normal = number(boat.get("avg_st"), None)
+        normal = normal if normal is not None and 0.01 <= normal <= 0.40 else None
+        prior = [number(run.get("st"), None) for run in boat.get("meeting_runs") or []]
+        prior = [value for value in prior if value is not None and 0.01 <= value <= 0.40]
+        meeting = sum(prior) / len(prior) if prior else None
+        current_st = 0.75 * normal + 0.25 * meeting if normal is not None and meeting is not None else normal
+        course_rows = racer.get("recent_course_6m_by_course") or {}
+        course_row = course_rows.get(str(course), course_rows.get(course, {})) if isinstance(course_rows, dict) else {}
+        course_st = number((course_row or {}).get("avg_st"), None) if isinstance(course_row, dict) else None
+        course_st = course_st if course_st is not None and 0.01 <= course_st <= 0.40 else None
+        venue_st = {1: 0.153966, 2: 0.160921, 3: 0.154791, 4: 0.156314, 5: 0.161681, 6: 0.170850}.get(course)
+        st_candidates = (("normal_avg_st", current_st), ("meeting_avg_st", meeting),
+                         ("course_6m_avg_st", course_st), ("wakamatsu_course_avg_st", venue_st))
+        st_source, predicted = next(((source, value) for source, value in st_candidates if value is not None), (None, None))
+
+        recent = racer.get("motor_recent") or {}
+        m2, m3 = number(racer.get("motor_2"), None), number(racer.get("motor_3"), None)
+        r2, r3 = number(recent.get("top2_rate"), None), number(recent.get("top3_rate"), None)
+        rank = number(recent.get("avg_exhibition_rank"), None)
+        recent_score = 0.0
+        if r2 is not None:
+            recent_score += max(-1.2, min(1.2, (r2 - 33.0) / 30.0)) * 1.50
+        if r3 is not None:
+            recent_score += max(-1.2, min(1.2, (r3 - 50.0) / 35.0)) * 1.20
+        if rank is not None:
+            recent_score += max(-1.0, min(1.0, (4.0 - rank) / 2.5)) * 0.80
+        finishes = [integer(value) for value in recent.get("finishes") or []]
+        finishes = [value for value in finishes if 1 <= value <= 6]
+        if finishes:
+            recent_average = sum(finishes[-5:]) / len(finishes[-5:])
+            recent_score += max(-1.0, min(1.0, (3.5 - recent_average) / 2.5)) * 0.80
+        cumulative = None
+        if m2 is not None or m3 is not None:
+            cumulative = max(-1.0, min(1.0, (((m2 or 35.0) - 35.0) / 12.0) * 0.58 + (((m3 or 52.0) - 52.0) / 16.0) * 0.42))
+        available = any(value is not None for value in (m2, m3, r2, r3, rank))
+        score = max(0.0, min(100.0, 50.0 + 7.0 * recent_score + (14.0 * cumulative if cumulative is not None else 0.0))) if available else None
+        thresholds = ((85, "S+"), (78, "S"), (71, "S-"), (64, "A+"), (58, "A"), (52, "A-"), (46, "B+"), (40, "B"), (34, "B-"), (28, "C+"), (21, "C"), (0, "C-"))
+        grade = next((label for threshold, label in thresholds if score is not None and score >= threshold), None)
+        rows.append({
+            "lane": lane, "entryCourse": course,
+            "predictedSt": None if predicted is None else round(predicted, 4),
+            "predictedStSource": st_source,
+            "predictedStImputed": st_source not in (None, "normal_avg_st"),
+            "motorPower": {
+                "grade": grade, "score": None if score is None else round(score, 1),
+                "available": available, "source": "existing_motor_grade_extended_absolute_v1",
+                "stage": "morning",
+            },
+        })
+    return {
+        "status": "complete", "scope": "wakamatsu_display_only",
+        "modelVersion": "wakamatsu_display_metrics_v1", "entryOrder": LANES,
+        "boats": rows,
+    }
+
+
 def build_engine_input(
     payload: dict,
     race: dict,
@@ -679,6 +743,7 @@ def apply_wakamatsu_v2(payload: dict, target_date: str) -> dict:
             race_no = integer(race.get("race"))
             try:
                 race_input, unresolved = build_engine_input(payload, race, resolver)
+                morning_display = morning_slit_display(race, race_input)
                 ready, missing_final_inputs = final_inputs_ready(race)
                 existing_pre = race.get("predictionPre")
 
@@ -728,6 +793,7 @@ def apply_wakamatsu_v2(payload: dict, target_date: str) -> dict:
                             "exhibition_entries",
                             "exhibition_times",
                         ]
+                    existing_pre["wakamatsuSlitDisplay"] = deepcopy(morning_display)
                     probability_review = {}
                     for lane in LANES:
                         lane_key = str(lane)
@@ -802,6 +868,7 @@ def apply_wakamatsu_v2(payload: dict, target_date: str) -> dict:
                     pre_prediction["phase"] = "pre"
                     pre_prediction["finalPredictionStatus"] = "waiting_live_data"
                     pre_prediction["missingFinalInputs"] = missing_final_inputs
+                    pre_prediction["wakamatsuSlitDisplay"] = deepcopy(morning_display)
 
                     race["predictionPre"] = pre_prediction
                     race["predictionFinal"] = None
