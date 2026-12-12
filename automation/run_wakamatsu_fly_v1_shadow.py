@@ -291,6 +291,7 @@ def build_model_input(
             "オリジナル一周": original_entry.get("lap_time"),
             "展示ST": _first(ex, "start_raw", "start_time", "exhibition_st", "st"),
             "コース別成績JSON": _course_snapshot(payload, race, racer, lane),
+            "直近6か月コース別": racer.get("recent_course_6m_by_course"),
             "モーター2連率": racer.get("motor_2"),
             "モーター3連率": racer.get("motor_3"),
             "モーター直近": racer.get("motor_recent"),
@@ -330,7 +331,7 @@ def _valid_st(value: Any) -> float | None:
 
 
 def _course_st(boat: dict[str, Any], course: int) -> float | None:
-    snapshot = boat.get("コース別成績JSON")
+    snapshot = boat.get("直近6か月コース別") or boat.get("コース別成績JSON")
     if isinstance(snapshot, str):
         try:
             snapshot = json.loads(snapshot)
@@ -339,7 +340,7 @@ def _course_st(boat: dict[str, Any], course: int) -> float | None:
     if not isinstance(snapshot, dict):
         return None
     row = snapshot.get(str(course), snapshot.get(course))
-    return _valid_st((row or {}).get("avg_st")) if isinstance(row, dict) else None
+    return _valid_st(_first(row, "avg_st", "average_st")) if isinstance(row, dict) else None
 
 
 def _effective_st(

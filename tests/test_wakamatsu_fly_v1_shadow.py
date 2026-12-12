@@ -161,6 +161,10 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
         value, source, imputed, _ = _effective_st(boat, [], 5)
         self.assertEqual((value, source, imputed), (0.19, "course_6m_avg_st", True))
         boat["コース別成績JSON"] = {}
+        boat["直近6か月コース別"] = {"5": {"average_st": 0.18}}
+        value, source, _, _ = _effective_st(boat, [], 5)
+        self.assertEqual((value, source), (0.18, "course_6m_avg_st"))
+        boat["直近6か月コース別"] = {}
         value, source, _, inputs = _effective_st(boat, [], 5)
         self.assertEqual(source, "exhibition_st_estimate")
         self.assertNotEqual(value, boat["展示ST"])

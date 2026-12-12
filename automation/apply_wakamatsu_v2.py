@@ -445,7 +445,7 @@ def morning_slit_display(race: dict, race_input: dict) -> dict:
         current_st = 0.75 * normal + 0.25 * meeting if normal is not None and meeting is not None else normal
         course_rows = racer.get("recent_course_6m_by_course") or {}
         course_row = course_rows.get(str(course), course_rows.get(course, {})) if isinstance(course_rows, dict) else {}
-        course_st = number((course_row or {}).get("avg_st"), None) if isinstance(course_row, dict) else None
+        course_st = number(first_present(course_row, "avg_st", "average_st"), None) if isinstance(course_row, dict) else None
         course_st = course_st if course_st is not None and 0.01 <= course_st <= 0.40 else None
         venue_st = {1: 0.153966, 2: 0.160921, 3: 0.154791, 4: 0.156314, 5: 0.161681, 6: 0.170850}.get(course)
         st_candidates = (("normal_avg_st", current_st), ("meeting_avg_st", meeting),
