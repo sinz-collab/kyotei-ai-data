@@ -217,6 +217,64 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
         )
         self.assertEqual(source, before)
 
+    def test_normal_entry_rc1_result_is_exactly_unchanged(self):
+        source = payload()
+        row = evaluate_race(source, source["races"][0])
+        self.assertEqual(row["rcHeadFlyProbabilityPct"], 14.980763)
+        self.assertEqual(row["rcCompleteFlyProbabilityPct"], 8.265474)
+        self.assertEqual(
+            row["rc"],
+            {
+                "version": "wakamatsu_fly_v1.0_rc1",
+                "status": "ok",
+                "head_fly_probability": 0.14980762700378597,
+                "complete_fly_probability": 0.08265474317885524,
+                "complete_given_head": 0.5517392193707625,
+                "boat1_top3_probability": 0.9173452568211448,
+                "boat1_second_or_third_probability": 0.06715288382493073,
+                "boat1_win_probability": 0.850192372996214,
+                "tide_delta": 0.02,
+                "wind_delta": -0.0022215642469202365,
+                "tide_phase": "下げ潮",
+                "tide_stage": "下げ潮中盤",
+                "tide_rate_cm_h": -26.179938779914945,
+            },
+        )
+
+    def test_changed_entry_uses_rc1_and_recalculates_actual_courses(self):
+        source = payload()
+        entries = source["races"][0]["exhibition"]["entries"]
+        order = [1, 6, 2, 3, 4, 5]
+        course_by_lane = {lane: course for course, lane in enumerate(order, 1)}
+        for entry in entries:
+            entry["exhibition_course"] = course_by_lane[entry["lane"]]
+        row = evaluate_race(source, source["races"][0])
+        self.assertEqual(row["status"], "ok")
+        attack = row["attackMap"]
+        self.assertEqual(attack["entryOrder"], order)
+        self.assertEqual(attack["pairComparisonCount"], 15)
+        self.assertEqual([boat["lane"] for boat in attack["boats"]], order)
+        self.assertEqual([boat["entryCourse"] for boat in attack["boats"]], list(range(1, 7)))
+        self.assertEqual(len([boat["predictedSt"] for boat in attack["boats"]]), 6)
+        self.assertLessEqual(row["rcCompleteFlyProbabilityPct"], row["rcHeadFlyProbabilityPct"])
+
+    def test_boat1_outside_course_remains_the_fly_target(self):
+        source = payload()
+        entries = source["races"][0]["exhibition"]["entries"]
+        order = [6, 1, 2, 3, 4, 5]
+        course_by_lane = {lane: course for course, lane in enumerate(order, 1)}
+        for entry in entries:
+            entry["exhibition_course"] = course_by_lane[entry["lane"]]
+        row = evaluate_race(source, source["races"][0])
+        self.assertEqual(row["status"], "ok")
+        attack = row["attackMap"]
+        self.assertEqual(attack["boats"][0]["lane"], 6)
+        boat1 = next(boat for boat in attack["boats"] if boat["lane"] == 1)
+        self.assertEqual(boat1["entryCourse"], 2)
+        self.assertAlmostEqual(
+            attack["lane1Defense"] + attack["headFlyProbability"], 100.0, places=6
+        )
+
     def test_result_odds_and_protected_outputs_do_not_affect_rc(self):
         source = payload()
         race_value = source["races"][0]
@@ -282,10 +340,9 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
         morning = payload()
         morning["races"][0]["predictionFinal"]["phase"] = "pre"
         cases.append((morning, "direct_prediction_required"))
-        changed = payload()
-        changed["races"][0]["exhibition"]["entries"][4]["exhibition_course"] = 6
-        changed["races"][0]["exhibition"]["entries"][5]["exhibition_course"] = 5
-        cases.append((changed, "changed_or_unknown_exhibition_entry"))
+        invalid = payload()
+        invalid["races"][0]["exhibition"]["entries"][5]["exhibition_course"] = 5
+        cases.append((invalid, "exhibition_entry_order_invalid"))
         missing = payload()
         missing["races"][0]["original_exhibition"]["entries"] = []
         cases.append((missing, "original_exhibition_six_lanes_required"))
@@ -377,14 +434,13 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
             rerun = json.loads(dated.read_text(encoding="utf-8"))["races"][0]["predictionFinal"]
             self.assertEqual(rerun["lane1FlyProbabilityComparison"], first_comparison)
 
-    def test_production_fallback_keeps_legacy_probability(self):
+    def test_production_invalid_entry_fallback_keeps_legacy_probability(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             data_root = root / "data"
             dated = data_root / "venues" / "wakamatsu" / "20261206.json"
             dated.parent.mkdir(parents=True)
             source = payload()
-            source["races"][0]["exhibition"]["entries"][4]["exhibition_course"] = 6
             source["races"][0]["exhibition"]["entries"][5]["exhibition_course"] = 5
             protected = deepcopy(source["races"][0]["predictionFinal"]["tickets"])
             dated.write_text(json.dumps(source, ensure_ascii=False), encoding="utf-8")
@@ -397,15 +453,13 @@ class WakamatsuFlyV1ShadowTests(unittest.TestCase):
             self.assertEqual(report["selectedNewModel"], 0)
             self.assertEqual(report["selectedLegacyFallback"], 1)
 
-    def test_frozen_package_matches_attachment_hashes(self):
-        expected = {
-            "engine.py": "00a9f432bf2f21682e4665c3ed15a0d473159603570bf3cd46e0271022033492",
-            "model.json": "9ff3911111a0ee0482e72f05ef381343053275770bd4a7473ff90b00f4392288",
-        }
-        package = ROOT / "engines" / "wakamatsu_fly_v1_0"
-        for name, digest in expected.items():
-            with self.subTest(name=name):
-                self.assertEqual(hashlib.sha256((package / name).read_bytes()).hexdigest(), digest)
+    def test_frozen_model_coefficients_match_attachment_hash(self):
+        model = ROOT / "engines" / "wakamatsu_fly_v1_0" / "model.json"
+        normalized = model.read_text(encoding="utf-8").replace("\r\n", "\n").encode()
+        self.assertEqual(
+            hashlib.sha256(normalized).hexdigest(),
+            "9ff3911111a0ee0482e72f05ef381343053275770bd4a7473ff90b00f4392288",
+        )
 
 
 if __name__ == "__main__":

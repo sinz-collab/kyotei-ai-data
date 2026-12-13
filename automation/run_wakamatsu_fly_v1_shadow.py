@@ -108,6 +108,8 @@ def _exhibition_order(entries: list[dict[str, Any]]) -> list[int]:
         course = _number(_first(entry, "exhibition_course", "course"))
         if lane is None or course is None:
             raise AdapterFallback("exhibition_entry_order_unknown")
+        if int(lane) != lane or int(course) != course:
+            raise AdapterFallback("exhibition_entry_order_invalid")
         by_course.append((int(course), int(lane)))
     if sorted(course for course, _ in by_course) != list(range(1, 7)):
         raise AdapterFallback("exhibition_entry_order_invalid")
@@ -155,7 +157,8 @@ def _tide_input(payload: dict[str, Any], race: dict[str, Any]) -> dict[str, Any]
 
 
 def _course_snapshot(
-    payload: dict[str, Any], race: dict[str, Any], racer: dict[str, Any], lane: int
+    payload: dict[str, Any], race: dict[str, Any], racer: dict[str, Any], lane: int,
+    course: int, entry_changed: bool,
 ) -> Any:
     inline = _first(
         racer,
@@ -173,6 +176,51 @@ def _course_snapshot(
             value = snapshots.get(str(lane))
         if value is not None:
             return value
+
+    # On a changed entry, follow the racer to the actual course using the
+    # saved pre-deadline six-month snapshot.  The legacy diagnostics path
+    # below remains untouched for 123456 to preserve normal-entry parity.
+    if entry_changed:
+        recent = racer.get("recent_course_6m_by_course")
+        if isinstance(recent, dict):
+            row = recent.get(str(course), recent.get(course))
+            if isinstance(row, dict):
+                starts = int(_number(row.get("starts")) or 0)
+                win_rate = _number(row.get("win_rate"))
+                top3_rate = _number(row.get("top3_rate"))
+                as_of = str(row.get("as_of") or "")[:10]
+                kimarite = row.get("kimarite") if isinstance(row.get("kimarite"), dict) else {}
+                if as_of and win_rate is not None and top3_rate is not None:
+                    aptitude = _number(row.get("aptitude_score"))
+                    available = starts >= 10 and aptitude is not None
+                    return {
+                        str(course): {
+                            "as_of": as_of,
+                            "win_rate": win_rate,
+                            "top3_rate": top3_rate,
+                            "starts": starts,
+                            "aptitude_score": aptitude,
+                            "status": "available" if available else "unavailable",
+                            "kimarite": {
+                                key: _number(kimarite.get(key)) or 0.0
+                                for key in ("差し", "まくり", "まくり差し")
+                            },
+                        }
+                    }
+        # No starts in the actual course is a valid saved-data state, not an
+        # unknown entry.  Let the frozen model apply its existing median
+        # imputation instead of falling back solely because the entry changed.
+        return {
+            str(course): {
+                "as_of": LEGACY_COURSE_SNAPSHOT_AS_OF,
+                "win_rate": None,
+                "top3_rate": None,
+                "starts": 0,
+                "aptitude_score": None,
+                "status": "unavailable",
+                "kimarite": {"差し": 0.0, "まくり": 0.0, "まくり差し": 0.0},
+            }
+        }
 
     # The existing Wakamatsu engine records its pre-deadline player-course DB
     # lookup in final diagnostics.  Reuse that saved input; do not query a live
@@ -269,6 +317,8 @@ def build_model_input(
     exhibition = _indexed(exhibition_entries, "exhibition")
     original = _indexed(_entries(race, "original"), "original_exhibition")
     order = _exhibition_order(exhibition_entries)
+    course_by_lane = {lane: course for course, lane in enumerate(order, 1)}
+    entry_changed = order != list(range(1, 7))
     direct = race.get("direct") if isinstance(race.get("direct"), dict) else (race.get("live") or {}).get("direct")
     if not isinstance(direct, dict):
         raise AdapterFallback("direct_input_missing")
@@ -285,8 +335,10 @@ def build_model_input(
         racer = racers_by_lane[lane]
         ex = exhibition[lane]
         original_entry = original[lane]
+        course = course_by_lane[lane]
         boats.append({
             "艇番": lane,
+            "実コース": course,
             "全国勝率": racer.get("nat_win"),
             "平均ST": racer.get("avg_st"),
             "展示タイム": _first(ex, "exhibition_time", "display_time", "time"),
@@ -294,7 +346,9 @@ def build_model_input(
             "オリジナル回り足": original_entry.get("turn_time"),
             "オリジナル一周": original_entry.get("lap_time"),
             "展示ST": _first(ex, "start_raw", "start_time", "exhibition_st", "st"),
-            "コース別成績JSON": _course_snapshot(payload, race, racer, lane),
+            "コース別成績JSON": _course_snapshot(
+                payload, race, racer, lane, course, entry_changed
+            ),
             "直近6か月コース別": racer.get("recent_course_6m_by_course"),
             "モーター2連率": racer.get("motor_2"),
             "モーター3連率": racer.get("motor_3"),
