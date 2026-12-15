@@ -671,11 +671,24 @@ def public_attack_evaluation(evaluation: dict[str, Any]) -> dict[str, Any]:
         "lane", "entryCourse", "attack", "wall", "breakthrough", "linkage",
         "attackType",
     )
-    public["boats"] = [
-        {key: deepcopy(boat.get(key)) for key in boat_keys}
-        for boat in evaluation.get("boats") or []
-        if safe_int(boat.get("lane")) in range(2, 7)
-    ]
+    public["boats"] = []
+    missing = set((evaluation.get("dataQuality") or {}).get("missingFields") or [])
+    for boat in evaluation.get("boats") or []:
+        lane = safe_int(boat.get("lane"))
+        if lane not in range(1, 7):
+            continue
+        row = {key: deepcopy(boat.get(key)) for key in boat_keys}
+        row["stFusion"] = {"fusedSt": (boat.get("stFusion") or {}).get("fusedSt")}
+        score = (boat.get("components") or {}).get("motor")
+        available = score is not None and f"lane{lane}.motor" not in missing
+        from wakamatsu_motor_power_v02 import RANK_THRESHOLDS
+        row["motorPower"] = {
+            "available": available,
+            "score": score if available else None,
+            "grade": next((label for threshold, label in RANK_THRESHOLDS if score >= threshold), None) if available else None,
+            "source": "omura_existing_motor_component",
+        }
+        public["boats"].append(row)
     correction = evaluation.get("lastMinuteCorrection") or {}
     public["lastMinuteCorrection"] = {
         key: deepcopy(correction.get(key))
