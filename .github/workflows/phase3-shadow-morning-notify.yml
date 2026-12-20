@@ -29,3 +29,5 @@ jobs:
           # Notify even when the morning run fails: the receiver validates the same-day immutable published data.
           gh workflow run cloudflare-phase3-shadow-bootstrap.yml --repo sinz-collab/kyotei-ai-site --ref main -f dry_run=false -f wake_target=all
           echo "Shadow bootstrap dispatch accepted." >> "$GITHUB_STEP_SUMMARY"
+
+# Fresh dispatch validation after repository secret setup.
