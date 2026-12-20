@@ -1,0 +1,27 @@
+name: Notify Phase 3 shadow after morning acquisition
+on:
+  workflow_run:
+    workflows: ['朝のレースデータ【公式出走表】']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  notify:
+    if: github.repository == 'sinz-collab/kyotei-ai-data' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ secrets.PHASE3_SHADOW_ACTIONS_TOKEN }}
+    steps:
+      - name: Dispatch shadow-only validated morning bootstrap
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::PHASE3_SHADOW_ACTIONS_TOKEN is missing; shadow schedule fallback remains enabled."
+            exit 0
+          fi
+          # Notify even when the morning run fails: the receiver validates the same-day immutable published data.
+          gh workflow run cloudflare-phase3-shadow-bootstrap.yml --repo sinz-collab/kyotei-ai-site --ref main -f dry_run=false -f wake_target=all
