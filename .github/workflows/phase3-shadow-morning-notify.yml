@@ -13,9 +13,60 @@ on:
         default: false
 permissions:
   contents: read
+# Automatic notification must not wait for a manual morning run.
+concurrency:
+  group: phase3-cloudflare-morning-${{ github.event_name == 'workflow_dispatch' && 'manual' || github.run_id }}
+  cancel-in-progress: false
 jobs:
+  preflight:
+    if: github.repository == 'sinz-collab/kyotei-ai-data' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.dry_run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mode: ${{ steps.check.outputs.mode }}
+      date: ${{ steps.check.outputs.date }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 朝取り込みの重複起動防止
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          day=$(TZ=Asia/Tokyo date +%F)
+          echo "date=$day" >> "$GITHUB_OUTPUT"
+          repo="$GITHUB_REPOSITORY"
+          # If the existing 06:00 acquisition is running, its existing completion
+          # event will invoke this workflow automatically. Do not run it twice.
+          active=$(gh api --method GET "repos/$repo/actions/workflows/morning-data-official.yml/runs" -f branch=main -f per_page=50 | jq -r '[.workflow_runs[] | select(.status!="completed")] | first | .id // empty')
+          if [[ -n "$active" ]]; then
+            echo "mode=existing_run" >> "$GITHUB_OUTPUT"
+            echo "Already running: https://github.com/$repo/actions/runs/$active ; automatic Cloudflare notification follows completion." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          manifest=$(gh api "repos/$repo/contents/data/manifest.json?ref=main" --jq .content | base64 -d)
+          if jq -e --arg day "$day" '.date==$day and ([.venues[] | select(.slug=="ashiya" or .slug=="omura")] | length==2 and all(.[]; .open==false or (.open==true and .predictionAvailable==true)))' <<< "$manifest" >/dev/null; then
+            echo "mode=already_published" >> "$GITHUB_OUTPUT"
+            echo "Today's morning is already published. Reuse it without rerunning production acquisition." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "mode=acquire" >> "$GITHUB_OUTPUT"
+            echo "No complete morning publication for both Phase 3 targets; execute the original morning workflow." >> "$GITHUB_STEP_SUMMARY"
+          fi
+  morning:
+    needs: preflight
+    if: needs.preflight.outputs.mode == 'acquire'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/morning-data-official.yml
+    with:
+      date: ${{ needs.preflight.outputs.date }}
+    secrets: inherit
   notify:
-    if: github.repository == 'sinz-collab/kyotei-ai-data' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.head_repository.full_name == github.repository)
+    needs: [preflight, morning]
+    if: always() && !cancelled() && github.repository == 'sinz-collab/kyotei-ai-data' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && (inputs.dry_run || (needs.preflight.result == 'success' && (needs.preflight.outputs.mode == 'already_published' || (needs.preflight.outputs.mode == 'acquire' && (needs.morning.result == 'success' || needs.morning.result == 'failure')))))))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
