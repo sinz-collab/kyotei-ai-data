@@ -14318,56 +14318,57 @@
         "engineVersion": "1.2_refined",
         "engine_version": "biwako_engine_v1.2_refined",
         "parameter_version": "biwako_v1.2_refined_20260831",
-        "phase": "preliminary",
-        "finalPredictionStatus": "waiting_live_data",
+        "phase": "final",
+        "finalPredictionStatus": "complete",
         "predictionStage": {
-          "label": "仮予想",
-          "badge": "仮予想",
-          "statusText": "前データをびわこv1.2へ反映。直前データ取得後に本予想へ更新",
-          "color": "yellow"
+          "label": "本予想",
+          "badge": "本予想",
+          "statusText": "直前・展示・オリジナル展示を反映してびわこv1.2で再予想済み",
+          "color": "green"
         },
         "win": {
-          "1": 41.47,
-          "2": 21.14,
-          "3": 17.5,
-          "4": 10.65,
-          "5": 7.66,
-          "6": 1.57
+          "1": 39.47,
+          "2": 19.24,
+          "3": 20.94,
+          "4": 10.19,
+          "5": 8.72,
+          "6": 1.44
         },
         "second": {
-          "1": 20.42,
-          "2": 25.21,
-          "3": 21.95,
-          "4": 15.64,
-          "5": 11.03,
-          "6": 5.75
+          "1": 21.39,
+          "2": 24.52,
+          "3": 22.88,
+          "4": 14.16,
+          "5": 10.85,
+          "6": 6.2
         },
         "third": {
-          "1": 9.64,
-          "2": 17.57,
-          "3": 20.39,
-          "4": 19.39,
-          "5": 18.28,
-          "6": 14.73
+          "1": 10.07,
+          "2": 16.76,
+          "3": 19.92,
+          "4": 19.19,
+          "5": 19.38,
+          "6": 14.69
         },
         "top3": {
-          "1": 75.6,
-          "2": 61.98,
-          "3": 58.35,
-          "4": 45.04,
-          "5": 36.97,
-          "6": 22.05
+          "1": 75.33,
+          "2": 58.78,
+          "3": 61.67,
+          "4": 42.94,
+          "5": 38.94,
+          "6": 22.33
         },
-        "sab": "A",
+        "sab": "S",
         "sabDetail": {
-          "grade": "A",
-          "score": 73.9,
+          "grade": "S",
+          "score": 79.7,
           "reasons": [
-            "head_max=0.415",
-            "head_gap=0.203",
-            "primary_scenario_share=0.358",
-            "win_entropy=0.837",
-            "water_incomplete"
+            "head_max=0.395",
+            "head_gap=0.185",
+            "primary_scenario_share=0.347",
+            "win_entropy=0.847",
+            "exhibition_complete",
+            "original_exhibition_complete"
           ]
         },
         "lane1FlyProbability": 63.2,
@@ -14378,9 +14379,9 @@
           "conditionCount": 4,
           "conditions": {
             "A": true,
-            "B": true,
+            "B": false,
             "C": true,
-            "D": false,
+            "D": true,
             "E": true
           }
         },
@@ -14388,50 +14389,50 @@
           {
             "combo": "1-2-3",
             "role": "本線",
-            "prob": 3.68
+            "prob": 3.35
           },
           {
-            "combo": "1-2-4",
+            "combo": "1-2-5",
             "role": "本線",
-            "prob": 3.5
+            "prob": 3.26
           },
           {
-            "combo": "2-1-3",
+            "combo": "3-1-4",
             "role": "本線",
-            "prob": 2.61
+            "prob": 2.07
           },
           {
-            "combo": "2-1-4",
-            "role": "本線",
-            "prob": 2.33
-          },
-          {
-            "combo": "2-1-5",
+            "combo": "3-1-5",
             "role": "本線",
             "prob": 2.0
           },
           {
-            "combo": "2-3-4",
+            "combo": "3-1-2",
             "role": "本線",
-            "prob": 1.44
+            "prob": 1.9
           },
           {
-            "combo": "2-1-6",
+            "combo": "3-1-6",
+            "role": "本線",
+            "prob": 1.53
+          },
+          {
+            "combo": "2-3-5",
+            "role": "ズレ",
+            "prob": 1.79
+          },
+          {
+            "combo": "2-3-4",
+            "role": "ズレ",
+            "prob": 1.77
+          },
+          {
+            "combo": "4-2-3",
             "role": "ズレ",
             "prob": 0.0
           },
           {
-            "combo": "3-2-4",
-            "role": "ズレ",
-            "prob": 1.74
-          },
-          {
-            "combo": "3-2-5",
-            "role": "ズレ",
-            "prob": 1.65
-          },
-          {
-            "combo": "4-2-3",
+            "combo": "5-2-3",
             "role": "シナリオ穴",
             "prob": 0.0
           }
@@ -14439,104 +14440,104 @@
         "balance": [],
         "aiUpset": [
           {
-            "combo": "2-1-3",
+            "combo": "3-1-4",
             "role": "1号艇飛び",
-            "prob": 2.61
+            "prob": 2.07
           },
           {
-            "combo": "2-1-4",
-            "role": "1号艇飛び",
-            "prob": 2.33
-          },
-          {
-            "combo": "2-1-5",
+            "combo": "3-1-5",
             "role": "1号艇飛び",
             "prob": 2.0
           },
           {
-            "combo": "3-2-4",
+            "combo": "3-1-2",
             "role": "1号艇飛び",
-            "prob": 1.74
-          },
-          {
-            "combo": "3-2-5",
-            "role": "1号艇飛び",
-            "prob": 1.65
-          },
-          {
-            "combo": "2-3-4",
-            "role": "1号艇飛び",
-            "prob": 1.44
-          },
-          {
-            "combo": "2-1-6",
-            "role": "1号艇飛び",
-            "prob": 1.39
-          },
-          {
-            "combo": "3-2-6",
-            "role": "1号艇飛び",
-            "prob": 1.33
+            "prob": 1.9
           },
           {
             "combo": "2-3-5",
             "role": "1号艇飛び",
-            "prob": 1.3
+            "prob": 1.79
           },
           {
-            "combo": "2-3-1",
+            "combo": "2-3-4",
             "role": "1号艇飛び",
-            "prob": 1.26
+            "prob": 1.77
+          },
+          {
+            "combo": "3-1-6",
+            "role": "1号艇飛び",
+            "prob": 1.53
+          },
+          {
+            "combo": "3-2-4",
+            "role": "1号艇飛び",
+            "prob": 1.49
+          },
+          {
+            "combo": "2-1-3",
+            "role": "1号艇飛び",
+            "prob": 1.48
+          },
+          {
+            "combo": "2-1-5",
+            "role": "1号艇飛び",
+            "prob": 1.44
+          },
+          {
+            "combo": "3-2-5",
+            "role": "1号艇飛び",
+            "prob": 1.44
           }
         ],
         "tickets": [
           {
             "combo": "1-2-3",
             "role": "本線",
-            "prob": 3.68
+            "prob": 3.35
           },
           {
-            "combo": "1-2-4",
+            "combo": "1-2-5",
             "role": "本線",
-            "prob": 3.5
+            "prob": 3.26
           },
           {
-            "combo": "2-1-3",
+            "combo": "3-1-4",
             "role": "本線",
-            "prob": 2.61
+            "prob": 2.07
           },
           {
-            "combo": "2-1-4",
-            "role": "本線",
-            "prob": 2.33
-          },
-          {
-            "combo": "2-1-5",
+            "combo": "3-1-5",
             "role": "本線",
             "prob": 2.0
           },
           {
-            "combo": "2-3-4",
+            "combo": "3-1-2",
             "role": "本線",
-            "prob": 1.44
+            "prob": 1.9
           },
           {
-            "combo": "2-1-6",
+            "combo": "3-1-6",
+            "role": "本線",
+            "prob": 1.53
+          },
+          {
+            "combo": "2-3-5",
+            "role": "ズレ",
+            "prob": 1.79
+          },
+          {
+            "combo": "2-3-4",
+            "role": "ズレ",
+            "prob": 1.77
+          },
+          {
+            "combo": "4-2-3",
             "role": "ズレ",
             "prob": 0.0
           },
           {
-            "combo": "3-2-4",
-            "role": "ズレ",
-            "prob": 1.74
-          },
-          {
-            "combo": "3-2-5",
-            "role": "ズレ",
-            "prob": 1.65
-          },
-          {
-            "combo": "4-2-3",
+            "combo": "5-2-3",
             "role": "シナリオ穴",
             "prob": 0.0
           }
@@ -14552,54 +14553,54 @@
             {
               "combo": "1-2-3",
               "role": "本線",
-              "prob": 3.68
+              "prob": 3.35
             },
             {
-              "combo": "1-2-4",
+              "combo": "1-2-5",
               "role": "本線",
-              "prob": 3.5
+              "prob": 3.26
             },
             {
-              "combo": "2-1-3",
+              "combo": "3-1-4",
               "role": "本線",
-              "prob": 2.61
+              "prob": 2.07
             },
             {
-              "combo": "2-1-4",
-              "role": "本線",
-              "prob": 2.33
-            },
-            {
-              "combo": "2-1-5",
+              "combo": "3-1-5",
               "role": "本線",
               "prob": 2.0
             },
             {
-              "combo": "2-3-4",
+              "combo": "3-1-2",
               "role": "本線",
-              "prob": 1.44
+              "prob": 1.9
+            },
+            {
+              "combo": "3-1-6",
+              "role": "本線",
+              "prob": 1.53
             }
           ],
           "deviation": [
             {
-              "combo": "2-1-6",
+              "combo": "2-3-5",
+              "role": "ズレ",
+              "prob": 1.79
+            },
+            {
+              "combo": "2-3-4",
+              "role": "ズレ",
+              "prob": 1.77
+            },
+            {
+              "combo": "4-2-3",
               "role": "ズレ",
               "prob": 0.0
-            },
-            {
-              "combo": "3-2-4",
-              "role": "ズレ",
-              "prob": 1.74
-            },
-            {
-              "combo": "3-2-5",
-              "role": "ズレ",
-              "prob": 1.65
             }
           ],
           "scenarioHole": [
             {
-              "combo": "4-2-3",
+              "combo": "5-2-3",
               "role": "シナリオ穴",
               "prob": 0.0
             }
@@ -14608,149 +14609,149 @@
             {
               "combo": "1-2-3",
               "role": "本線",
-              "prob": 3.68
+              "prob": 3.35
             },
             {
-              "combo": "1-2-4",
+              "combo": "1-2-5",
               "role": "本線",
-              "prob": 3.5
+              "prob": 3.26
             },
             {
-              "combo": "2-1-3",
+              "combo": "3-1-4",
               "role": "本線",
-              "prob": 2.61
+              "prob": 2.07
             },
             {
-              "combo": "2-1-4",
-              "role": "本線",
-              "prob": 2.33
-            },
-            {
-              "combo": "2-1-5",
+              "combo": "3-1-5",
               "role": "本線",
               "prob": 2.0
             },
             {
-              "combo": "2-3-4",
+              "combo": "3-1-2",
               "role": "本線",
-              "prob": 1.44
+              "prob": 1.9
             },
             {
-              "combo": "2-1-6",
+              "combo": "3-1-6",
+              "role": "本線",
+              "prob": 1.53
+            },
+            {
+              "combo": "2-3-5",
+              "role": "ズレ",
+              "prob": 1.79
+            },
+            {
+              "combo": "2-3-4",
+              "role": "ズレ",
+              "prob": 1.77
+            },
+            {
+              "combo": "4-2-3",
               "role": "ズレ",
               "prob": 0.0
             },
             {
-              "combo": "3-2-4",
-              "role": "ズレ",
-              "prob": 1.74
-            },
-            {
-              "combo": "3-2-5",
-              "role": "ズレ",
-              "prob": 1.65
-            },
-            {
-              "combo": "4-2-3",
+              "combo": "5-2-3",
               "role": "シナリオ穴",
               "prob": 0.0
             }
           ]
         },
         "flyPrediction": {
-          "status": "morning",
+          "status": "live",
           "modelVersion": "biwako_lane1_fly_current",
           "overlapPolicy": "allowed",
           "probability": 63.2,
           "tickets": [
             {
-              "combo": "2-1-3",
+              "combo": "3-1-4",
               "role": "1号艇飛び",
-              "prob": 2.61
+              "prob": 2.07
             },
             {
-              "combo": "2-1-4",
-              "role": "1号艇飛び",
-              "prob": 2.33
-            },
-            {
-              "combo": "2-1-5",
+              "combo": "3-1-5",
               "role": "1号艇飛び",
               "prob": 2.0
             },
             {
-              "combo": "3-2-4",
+              "combo": "3-1-2",
               "role": "1号艇飛び",
-              "prob": 1.74
-            },
-            {
-              "combo": "3-2-5",
-              "role": "1号艇飛び",
-              "prob": 1.65
-            },
-            {
-              "combo": "2-3-4",
-              "role": "1号艇飛び",
-              "prob": 1.44
-            },
-            {
-              "combo": "2-1-6",
-              "role": "1号艇飛び",
-              "prob": 1.39
-            },
-            {
-              "combo": "3-2-6",
-              "role": "1号艇飛び",
-              "prob": 1.33
+              "prob": 1.9
             },
             {
               "combo": "2-3-5",
               "role": "1号艇飛び",
-              "prob": 1.3
+              "prob": 1.79
             },
             {
-              "combo": "2-3-1",
+              "combo": "2-3-4",
               "role": "1号艇飛び",
-              "prob": 1.26
+              "prob": 1.77
+            },
+            {
+              "combo": "3-1-6",
+              "role": "1号艇飛び",
+              "prob": 1.53
+            },
+            {
+              "combo": "3-2-4",
+              "role": "1号艇飛び",
+              "prob": 1.49
+            },
+            {
+              "combo": "2-1-3",
+              "role": "1号艇飛び",
+              "prob": 1.48
+            },
+            {
+              "combo": "2-1-5",
+              "role": "1号艇飛び",
+              "prob": 1.44
+            },
+            {
+              "combo": "3-2-5",
+              "role": "1号艇飛び",
+              "prob": 1.44
             }
           ]
         },
         "scenario": {
           "primary": {
             "name": "1_escape_2_sashi",
-            "score": 0.6237017418497821,
-            "share": 0.3580982941644034
+            "score": 0.6164465965680147,
+            "share": 0.3474588908167072
           },
           "ranking": [
             {
               "name": "1_escape_2_sashi",
-              "score": 0.6237017418497821,
-              "share": 0.3580982941644034
-            },
-            {
-              "name": "2_sashi",
-              "score": 0.2936898896387208,
-              "share": 0.16862202145057958
+              "score": 0.6164465965680147,
+              "share": 0.3474588908167072
             },
             {
               "name": "3_attack",
-              "score": 0.26716960111871,
-              "share": 0.15339540038712426
+              "score": 0.3419828244477373,
+              "share": 0.19275793478708117
+            },
+            {
+              "name": "2_sashi",
+              "score": 0.26958931497891586,
+              "share": 0.1519534780143359
             },
             {
               "name": "4_to_5_link",
-              "score": 0.22129924050994954,
-              "share": 0.12705893732388757
-            },
-            {
-              "name": "4_attack",
-              "score": 0.1776072637491346,
-              "share": 0.10197319313418012
+              "score": 0.21553075488597853,
+              "share": 0.12148347877415369
             },
             {
               "name": "outer_chaos",
-              "score": 0.15823768874916216,
-              "share": 0.09085215353982512
+              "score": 0.168842658320526,
+              "share": 0.09516782655498275
+            },
+            {
+              "name": "4_attack",
+              "score": 0.16176477370573022,
+              "share": 0.09117839105273931
             }
           ]
         },
@@ -14808,7 +14809,85 @@
           "vulnerability_sum": 0.45000000000000007,
           "core_attackers": 2
         },
-        "liveAdjustment": null,
+        "liveAdjustment": {
+          "exhibition_signal_by_lane": {
+            "1": -1.0,
+            "2": 0.6,
+            "3": 0.19999999999999996,
+            "4": -0.19999999999999996,
+            "5": 1.0,
+            "6": -0.6000000000000001
+          },
+          "slit_geometry": {
+            "lineup": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "st_by_course": {
+              "1": 0.01,
+              "2": 0.08,
+              "3": 0.0,
+              "4": 0.36,
+              "5": 0.04,
+              "6": 0.15
+            },
+            "dent_by_course": [
+              2,
+              4
+            ],
+            "attack_courses": [
+              3
+            ],
+            "attack_position": 3,
+            "wall_strength": {
+              "2": 0.0,
+              "3": 0.0
+            },
+            "outer_link": {
+              "5": 0.0,
+              "6": 0.0
+            },
+            "outer_attack_courses": [
+              5
+            ]
+          },
+          "original_exhibition_signal_by_lane": {
+            "1": {
+              "sum": 1.0,
+              "turn": 0.6,
+              "straight": -0.6000000000000001
+            },
+            "2": {
+              "sum": 0.19999999999999996,
+              "turn": -1.0,
+              "straight": -0.19999999999999996
+            },
+            "3": {
+              "sum": 0.6,
+              "turn": 0.19999999999999996,
+              "straight": 0.19999999999999996
+            },
+            "4": {
+              "sum": -1.0,
+              "turn": 1.0,
+              "straight": -1.0
+            },
+            "5": {
+              "sum": -0.6000000000000001,
+              "turn": -0.6000000000000001,
+              "straight": 0.6
+            },
+            "6": {
+              "sum": -0.19999999999999996,
+              "turn": -0.19999999999999996,
+              "straight": 1.0
+            }
+          }
+        },
         "rules": {
           "odds_used": false,
           "result_used": false,
@@ -14888,15 +14967,15 @@
           "required": true,
           "baseApplied": true,
           "baseLabel": "びわこv1.2仮予想",
-          "realtimeApplied": false,
+          "realtimeApplied": true,
           "realtimeLabel": "進入・展示・スリット・オリジナル展示反映",
-          "reviewed": false,
+          "reviewed": true,
           "reviewLabel": "びわこv1.2本予想"
         },
         "diagnostics": {
           "oddsUsedForPrediction": false,
           "resultUsedForPrediction": false,
-          "engineStage": "preliminary"
+          "engineStage": "final"
         },
         "prediction_history": {
           "morning": [
@@ -15046,7 +15125,224 @@
                 "lane1Fly": 63.2
               }
             }
+          ],
+          "live": [
+            {
+              "snapshotVersion": "biwako_prediction_snapshot_v1",
+              "stage": "live",
+              "engine": "biwako_engine_v1.2_refined",
+              "engineVersion": "1.2_refined",
+              "parameterVersion": "biwako_v1.2_refined_20260831",
+              "ticketModelVersion": "biwako_ticket_631_v1",
+              "ticketAllocation": {
+                "main": 6,
+                "deviation": 3,
+                "scenario_hole": 1
+              },
+              "normalTickets": [
+                {
+                  "combo": "1-2-3",
+                  "role": "本線",
+                  "prob": 3.35
+                },
+                {
+                  "combo": "1-2-5",
+                  "role": "本線",
+                  "prob": 3.26
+                },
+                {
+                  "combo": "3-1-4",
+                  "role": "本線",
+                  "prob": 2.07
+                },
+                {
+                  "combo": "3-1-5",
+                  "role": "本線",
+                  "prob": 2.0
+                },
+                {
+                  "combo": "3-1-2",
+                  "role": "本線",
+                  "prob": 1.9
+                },
+                {
+                  "combo": "3-1-6",
+                  "role": "本線",
+                  "prob": 1.53
+                },
+                {
+                  "combo": "2-3-5",
+                  "role": "ズレ",
+                  "prob": 1.79
+                },
+                {
+                  "combo": "2-3-4",
+                  "role": "ズレ",
+                  "prob": 1.77
+                },
+                {
+                  "combo": "4-2-3",
+                  "role": "ズレ",
+                  "prob": 0.0
+                },
+                {
+                  "combo": "5-2-3",
+                  "role": "シナリオ穴",
+                  "prob": 0.0
+                }
+              ],
+              "flyModelVersion": "biwako_lane1_fly_current",
+              "flyOverlapPolicy": "allowed",
+              "flyTickets": [
+                {
+                  "combo": "3-1-4",
+                  "role": "1号艇飛び",
+                  "prob": 2.07
+                },
+                {
+                  "combo": "3-1-5",
+                  "role": "1号艇飛び",
+                  "prob": 2.0
+                },
+                {
+                  "combo": "3-1-2",
+                  "role": "1号艇飛び",
+                  "prob": 1.9
+                },
+                {
+                  "combo": "2-3-5",
+                  "role": "1号艇飛び",
+                  "prob": 1.79
+                },
+                {
+                  "combo": "2-3-4",
+                  "role": "1号艇飛び",
+                  "prob": 1.77
+                },
+                {
+                  "combo": "3-1-6",
+                  "role": "1号艇飛び",
+                  "prob": 1.53
+                },
+                {
+                  "combo": "3-2-4",
+                  "role": "1号艇飛び",
+                  "prob": 1.49
+                },
+                {
+                  "combo": "2-1-3",
+                  "role": "1号艇飛び",
+                  "prob": 1.48
+                },
+                {
+                  "combo": "2-1-5",
+                  "role": "1号艇飛び",
+                  "prob": 1.44
+                },
+                {
+                  "combo": "3-2-5",
+                  "role": "1号艇飛び",
+                  "prob": 1.44
+                }
+              ],
+              "probabilities": {
+                "win": {
+                  "1": 39.47,
+                  "2": 19.24,
+                  "3": 20.94,
+                  "4": 10.19,
+                  "5": 8.72,
+                  "6": 1.44
+                },
+                "second": {
+                  "1": 21.39,
+                  "2": 24.52,
+                  "3": 22.88,
+                  "4": 14.16,
+                  "5": 10.85,
+                  "6": 6.2
+                },
+                "third": {
+                  "1": 10.07,
+                  "2": 16.76,
+                  "3": 19.92,
+                  "4": 19.19,
+                  "5": 19.38,
+                  "6": 14.69
+                },
+                "lane1Fly": 63.2
+              }
+            }
           ]
+        },
+        "probabilityReviewStatus": "reviewed",
+        "probabilityReview": {
+          "1": {
+            "morningWin": 41.47,
+            "morningSecond": 20.42,
+            "morningThird": 9.64,
+            "win": 39.47,
+            "second": 21.39,
+            "third": 10.07,
+            "deltaWin": -2.0,
+            "deltaSecond": 0.97,
+            "deltaThird": 0.43
+          },
+          "2": {
+            "morningWin": 21.14,
+            "morningSecond": 25.21,
+            "morningThird": 17.57,
+            "win": 19.24,
+            "second": 24.52,
+            "third": 16.76,
+            "deltaWin": -1.9,
+            "deltaSecond": -0.69,
+            "deltaThird": -0.81
+          },
+          "3": {
+            "morningWin": 17.5,
+            "morningSecond": 21.95,
+            "morningThird": 20.39,
+            "win": 20.94,
+            "second": 22.88,
+            "third": 19.92,
+            "deltaWin": 3.44,
+            "deltaSecond": 0.93,
+            "deltaThird": -0.47
+          },
+          "4": {
+            "morningWin": 10.65,
+            "morningSecond": 15.64,
+            "morningThird": 19.39,
+            "win": 10.19,
+            "second": 14.16,
+            "third": 19.19,
+            "deltaWin": -0.46,
+            "deltaSecond": -1.48,
+            "deltaThird": -0.2
+          },
+          "5": {
+            "morningWin": 7.66,
+            "morningSecond": 11.03,
+            "morningThird": 18.28,
+            "win": 8.72,
+            "second": 10.85,
+            "third": 19.38,
+            "deltaWin": 1.06,
+            "deltaSecond": -0.18,
+            "deltaThird": 1.1
+          },
+          "6": {
+            "morningWin": 1.57,
+            "morningSecond": 5.75,
+            "morningThird": 14.73,
+            "win": 1.44,
+            "second": 6.2,
+            "third": 14.69,
+            "deltaWin": -0.13,
+            "deltaSecond": 0.45,
+            "deltaThird": -0.04
+          }
         }
       },
       "predictionPre": {
@@ -15786,7 +16082,1039 @@
           ]
         }
       },
-      "predictionFinal": null
+      "predictionFinal": {
+        "status": "complete",
+        "engine": "biwako_engine_v1.2_refined",
+        "engineVersion": "1.2_refined",
+        "engine_version": "biwako_engine_v1.2_refined",
+        "parameter_version": "biwako_v1.2_refined_20260831",
+        "phase": "final",
+        "finalPredictionStatus": "complete",
+        "predictionStage": {
+          "label": "本予想",
+          "badge": "本予想",
+          "statusText": "直前・展示・オリジナル展示を反映してびわこv1.2で再予想済み",
+          "color": "green"
+        },
+        "win": {
+          "1": 39.47,
+          "2": 19.24,
+          "3": 20.94,
+          "4": 10.19,
+          "5": 8.72,
+          "6": 1.44
+        },
+        "second": {
+          "1": 21.39,
+          "2": 24.52,
+          "3": 22.88,
+          "4": 14.16,
+          "5": 10.85,
+          "6": 6.2
+        },
+        "third": {
+          "1": 10.07,
+          "2": 16.76,
+          "3": 19.92,
+          "4": 19.19,
+          "5": 19.38,
+          "6": 14.69
+        },
+        "top3": {
+          "1": 75.33,
+          "2": 58.78,
+          "3": 61.67,
+          "4": 42.94,
+          "5": 38.94,
+          "6": 22.33
+        },
+        "sab": "S",
+        "sabDetail": {
+          "grade": "S",
+          "score": 79.7,
+          "reasons": [
+            "head_max=0.395",
+            "head_gap=0.185",
+            "primary_scenario_share=0.347",
+            "win_entropy=0.847",
+            "exhibition_complete",
+            "original_exhibition_complete"
+          ]
+        },
+        "lane1FlyProbability": 63.2,
+        "lane1FlyLevel": "危険",
+        "lane1FlyDetail": {
+          "probability": 63.2,
+          "level": "危険",
+          "conditionCount": 4,
+          "conditions": {
+            "A": true,
+            "B": false,
+            "C": true,
+            "D": true,
+            "E": true
+          }
+        },
+        "ai": [
+          {
+            "combo": "1-2-3",
+            "role": "本線",
+            "prob": 3.35
+          },
+          {
+            "combo": "1-2-5",
+            "role": "本線",
+            "prob": 3.26
+          },
+          {
+            "combo": "3-1-4",
+            "role": "本線",
+            "prob": 2.07
+          },
+          {
+            "combo": "3-1-5",
+            "role": "本線",
+            "prob": 2.0
+          },
+          {
+            "combo": "3-1-2",
+            "role": "本線",
+            "prob": 1.9
+          },
+          {
+            "combo": "3-1-6",
+            "role": "本線",
+            "prob": 1.53
+          },
+          {
+            "combo": "2-3-5",
+            "role": "ズレ",
+            "prob": 1.79
+          },
+          {
+            "combo": "2-3-4",
+            "role": "ズレ",
+            "prob": 1.77
+          },
+          {
+            "combo": "4-2-3",
+            "role": "ズレ",
+            "prob": 0.0
+          },
+          {
+            "combo": "5-2-3",
+            "role": "シナリオ穴",
+            "prob": 0.0
+          }
+        ],
+        "balance": [],
+        "aiUpset": [
+          {
+            "combo": "3-1-4",
+            "role": "1号艇飛び",
+            "prob": 2.07
+          },
+          {
+            "combo": "3-1-5",
+            "role": "1号艇飛び",
+            "prob": 2.0
+          },
+          {
+            "combo": "3-1-2",
+            "role": "1号艇飛び",
+            "prob": 1.9
+          },
+          {
+            "combo": "2-3-5",
+            "role": "1号艇飛び",
+            "prob": 1.79
+          },
+          {
+            "combo": "2-3-4",
+            "role": "1号艇飛び",
+            "prob": 1.77
+          },
+          {
+            "combo": "3-1-6",
+            "role": "1号艇飛び",
+            "prob": 1.53
+          },
+          {
+            "combo": "3-2-4",
+            "role": "1号艇飛び",
+            "prob": 1.49
+          },
+          {
+            "combo": "2-1-3",
+            "role": "1号艇飛び",
+            "prob": 1.48
+          },
+          {
+            "combo": "2-1-5",
+            "role": "1号艇飛び",
+            "prob": 1.44
+          },
+          {
+            "combo": "3-2-5",
+            "role": "1号艇飛び",
+            "prob": 1.44
+          }
+        ],
+        "tickets": [
+          {
+            "combo": "1-2-3",
+            "role": "本線",
+            "prob": 3.35
+          },
+          {
+            "combo": "1-2-5",
+            "role": "本線",
+            "prob": 3.26
+          },
+          {
+            "combo": "3-1-4",
+            "role": "本線",
+            "prob": 2.07
+          },
+          {
+            "combo": "3-1-5",
+            "role": "本線",
+            "prob": 2.0
+          },
+          {
+            "combo": "3-1-2",
+            "role": "本線",
+            "prob": 1.9
+          },
+          {
+            "combo": "3-1-6",
+            "role": "本線",
+            "prob": 1.53
+          },
+          {
+            "combo": "2-3-5",
+            "role": "ズレ",
+            "prob": 1.79
+          },
+          {
+            "combo": "2-3-4",
+            "role": "ズレ",
+            "prob": 1.77
+          },
+          {
+            "combo": "4-2-3",
+            "role": "ズレ",
+            "prob": 0.0
+          },
+          {
+            "combo": "5-2-3",
+            "role": "シナリオ穴",
+            "prob": 0.0
+          }
+        ],
+        "ticketSelection": {
+          "modelVersion": "biwako_ticket_631_v1",
+          "allocation": {
+            "main": 6,
+            "deviation": 3,
+            "scenario_hole": 1
+          },
+          "main": [
+            {
+              "combo": "1-2-3",
+              "role": "本線",
+              "prob": 3.35
+            },
+            {
+              "combo": "1-2-5",
+              "role": "本線",
+              "prob": 3.26
+            },
+            {
+              "combo": "3-1-4",
+              "role": "本線",
+              "prob": 2.07
+            },
+            {
+              "combo": "3-1-5",
+              "role": "本線",
+              "prob": 2.0
+            },
+            {
+              "combo": "3-1-2",
+              "role": "本線",
+              "prob": 1.9
+            },
+            {
+              "combo": "3-1-6",
+              "role": "本線",
+              "prob": 1.53
+            }
+          ],
+          "deviation": [
+            {
+              "combo": "2-3-5",
+              "role": "ズレ",
+              "prob": 1.79
+            },
+            {
+              "combo": "2-3-4",
+              "role": "ズレ",
+              "prob": 1.77
+            },
+            {
+              "combo": "4-2-3",
+              "role": "ズレ",
+              "prob": 0.0
+            }
+          ],
+          "scenarioHole": [
+            {
+              "combo": "5-2-3",
+              "role": "シナリオ穴",
+              "prob": 0.0
+            }
+          ],
+          "ordered": [
+            {
+              "combo": "1-2-3",
+              "role": "本線",
+              "prob": 3.35
+            },
+            {
+              "combo": "1-2-5",
+              "role": "本線",
+              "prob": 3.26
+            },
+            {
+              "combo": "3-1-4",
+              "role": "本線",
+              "prob": 2.07
+            },
+            {
+              "combo": "3-1-5",
+              "role": "本線",
+              "prob": 2.0
+            },
+            {
+              "combo": "3-1-2",
+              "role": "本線",
+              "prob": 1.9
+            },
+            {
+              "combo": "3-1-6",
+              "role": "本線",
+              "prob": 1.53
+            },
+            {
+              "combo": "2-3-5",
+              "role": "ズレ",
+              "prob": 1.79
+            },
+            {
+              "combo": "2-3-4",
+              "role": "ズレ",
+              "prob": 1.77
+            },
+            {
+              "combo": "4-2-3",
+              "role": "ズレ",
+              "prob": 0.0
+            },
+            {
+              "combo": "5-2-3",
+              "role": "シナリオ穴",
+              "prob": 0.0
+            }
+          ]
+        },
+        "flyPrediction": {
+          "status": "live",
+          "modelVersion": "biwako_lane1_fly_current",
+          "overlapPolicy": "allowed",
+          "probability": 63.2,
+          "tickets": [
+            {
+              "combo": "3-1-4",
+              "role": "1号艇飛び",
+              "prob": 2.07
+            },
+            {
+              "combo": "3-1-5",
+              "role": "1号艇飛び",
+              "prob": 2.0
+            },
+            {
+              "combo": "3-1-2",
+              "role": "1号艇飛び",
+              "prob": 1.9
+            },
+            {
+              "combo": "2-3-5",
+              "role": "1号艇飛び",
+              "prob": 1.79
+            },
+            {
+              "combo": "2-3-4",
+              "role": "1号艇飛び",
+              "prob": 1.77
+            },
+            {
+              "combo": "3-1-6",
+              "role": "1号艇飛び",
+              "prob": 1.53
+            },
+            {
+              "combo": "3-2-4",
+              "role": "1号艇飛び",
+              "prob": 1.49
+            },
+            {
+              "combo": "2-1-3",
+              "role": "1号艇飛び",
+              "prob": 1.48
+            },
+            {
+              "combo": "2-1-5",
+              "role": "1号艇飛び",
+              "prob": 1.44
+            },
+            {
+              "combo": "3-2-5",
+              "role": "1号艇飛び",
+              "prob": 1.44
+            }
+          ]
+        },
+        "scenario": {
+          "primary": {
+            "name": "1_escape_2_sashi",
+            "score": 0.6164465965680147,
+            "share": 0.3474588908167072
+          },
+          "ranking": [
+            {
+              "name": "1_escape_2_sashi",
+              "score": 0.6164465965680147,
+              "share": 0.3474588908167072
+            },
+            {
+              "name": "3_attack",
+              "score": 0.3419828244477373,
+              "share": 0.19275793478708117
+            },
+            {
+              "name": "2_sashi",
+              "score": 0.26958931497891586,
+              "share": 0.1519534780143359
+            },
+            {
+              "name": "4_to_5_link",
+              "score": 0.21553075488597853,
+              "share": 0.12148347877415369
+            },
+            {
+              "name": "outer_chaos",
+              "score": 0.168842658320526,
+              "share": 0.09516782655498275
+            },
+            {
+              "name": "4_attack",
+              "score": 0.16176477370573022,
+              "share": 0.09117839105273931
+            }
+          ]
+        },
+        "attackDefense": {
+          "defense": {
+            "escape": 0.3,
+            "sashi_allowed": 0.1,
+            "makuri_allowed": 0.2,
+            "makurizashi_allowed": 0.15,
+            "sashi": 0.0,
+            "makuri": 0.0,
+            "makurizashi": 0.0
+          },
+          "matches": [
+            {
+              "course": 2,
+              "lane": 2,
+              "score": 0.0333,
+              "raw_score": 0.0333,
+              "course_weight": 1.0,
+              "attacks": {
+                "sashi": 0.14300000000000002,
+                "makuri": 0.095,
+                "makurizashi": 0.0
+              }
+            },
+            {
+              "course": 3,
+              "lane": 3,
+              "score": 0.029500000000000005,
+              "raw_score": 0.029500000000000005,
+              "course_weight": 1.0,
+              "attacks": {
+                "sashi": 0.059000000000000004,
+                "makuri": 0.11800000000000001,
+                "makurizashi": 0.0
+              }
+            },
+            {
+              "course": 5,
+              "lane": 5,
+              "score": 0.01375,
+              "raw_score": 0.024999999999999998,
+              "course_weight": 0.55,
+              "attacks": {
+                "sashi": 0.0,
+                "makuri": 0.0,
+                "makurizashi": 0.16666666666666666
+              }
+            }
+          ],
+          "c1_penalty_log": 0.2,
+          "base_penalty_log": 0.086841,
+          "weak_multi_gate": true,
+          "vulnerability_sum": 0.45000000000000007,
+          "core_attackers": 2
+        },
+        "liveAdjustment": {
+          "exhibition_signal_by_lane": {
+            "1": -1.0,
+            "2": 0.6,
+            "3": 0.19999999999999996,
+            "4": -0.19999999999999996,
+            "5": 1.0,
+            "6": -0.6000000000000001
+          },
+          "slit_geometry": {
+            "lineup": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "st_by_course": {
+              "1": 0.01,
+              "2": 0.08,
+              "3": 0.0,
+              "4": 0.36,
+              "5": 0.04,
+              "6": 0.15
+            },
+            "dent_by_course": [
+              2,
+              4
+            ],
+            "attack_courses": [
+              3
+            ],
+            "attack_position": 3,
+            "wall_strength": {
+              "2": 0.0,
+              "3": 0.0
+            },
+            "outer_link": {
+              "5": 0.0,
+              "6": 0.0
+            },
+            "outer_attack_courses": [
+              5
+            ]
+          },
+          "original_exhibition_signal_by_lane": {
+            "1": {
+              "sum": 1.0,
+              "turn": 0.6,
+              "straight": -0.6000000000000001
+            },
+            "2": {
+              "sum": 0.19999999999999996,
+              "turn": -1.0,
+              "straight": -0.19999999999999996
+            },
+            "3": {
+              "sum": 0.6,
+              "turn": 0.19999999999999996,
+              "straight": 0.19999999999999996
+            },
+            "4": {
+              "sum": -1.0,
+              "turn": 1.0,
+              "straight": -1.0
+            },
+            "5": {
+              "sum": -0.6000000000000001,
+              "turn": -0.6000000000000001,
+              "straight": 0.6
+            },
+            "6": {
+              "sum": -0.19999999999999996,
+              "turn": -0.19999999999999996,
+              "straight": 1.0
+            }
+          }
+        },
+        "rules": {
+          "odds_used": false,
+          "result_used": false,
+          "ticket_count": 10,
+          "ticket_structure": {
+            "selection": "head_probability_slots_then_scenario_joint",
+            "count": 10,
+            "allocation": {
+              "main": 6,
+              "deviation": 3,
+              "scenario_hole": 1
+            },
+            "strong_axis_outer_attack_hedge_max": 1
+          },
+          "original_exhibition_used_in_final": true,
+          "event_day_blend": {
+            "motor_exhibition": 0.4,
+            "setsukan": 0.6
+          },
+          "conditional_order_current_layout_only": true,
+          "same_day_trend_used": false,
+          "motor_blend": {
+            "cumulative": 0.7,
+            "recent10": 0.3,
+            "day1_motor_factor": 0.7
+          },
+          "weak_c1_multi_attack_gate": {
+            "escape_lt": 0.48,
+            "vulnerability_gte": 0.35,
+            "core_attackers_gte": 2,
+            "penalty_log_min": 0.2,
+            "penalty_log_max": 0.24
+          },
+          "c1_prior_refinement": {
+            "normal_c1_win_prior": 0.52,
+            "redistributed_win_prior": {
+              "1": 0.52,
+              "2": 0.14907974780828698,
+              "3": 0.1351883225296236,
+              "4": 0.11396068887156029,
+              "5": 0.06342339601882307,
+              "6": 0.018347844771706014
+            },
+            "strong_attack_c1_band": [
+              0.35,
+              0.6
+            ],
+            "strong_attack_head_min": 0.15,
+            "strong_attack_score_min": 0.27,
+            "penalty_probability_min": 0.04,
+            "penalty_probability_max": 0.08,
+            "results_used": false,
+            "odds_used": false
+          },
+          "conditional_second_refined": {
+            "active_heads": [
+              2,
+              3,
+              4
+            ],
+            "blend": 0.6
+          },
+          "conditional_third_refined": {
+            "blend_by_head": {
+              "2": 0.35,
+              "3": 0.2,
+              "4": 0.35
+            }
+          },
+          "ticket_cap_refined": {
+            "when_c1_below": 0.45,
+            "requires_strong_attack": true,
+            "c1_head_max": 2
+          }
+        },
+        "probabilityFlow": {
+          "required": true,
+          "baseApplied": true,
+          "baseLabel": "びわこv1.2仮予想",
+          "realtimeApplied": true,
+          "realtimeLabel": "進入・展示・スリット・オリジナル展示反映",
+          "reviewed": true,
+          "reviewLabel": "びわこv1.2本予想"
+        },
+        "diagnostics": {
+          "oddsUsedForPrediction": false,
+          "resultUsedForPrediction": false,
+          "engineStage": "final"
+        },
+        "prediction_history": {
+          "morning": [
+            {
+              "snapshotVersion": "biwako_prediction_snapshot_v1",
+              "stage": "morning",
+              "engine": "biwako_engine_v1.2_refined",
+              "engineVersion": "1.2_refined",
+              "parameterVersion": "biwako_v1.2_refined_20260831",
+              "ticketModelVersion": "biwako_ticket_631_v1",
+              "ticketAllocation": {
+                "main": 6,
+                "deviation": 3,
+                "scenario_hole": 1
+              },
+              "normalTickets": [
+                {
+                  "combo": "1-2-3",
+                  "role": "本線",
+                  "prob": 3.68
+                },
+                {
+                  "combo": "1-2-4",
+                  "role": "本線",
+                  "prob": 3.5
+                },
+                {
+                  "combo": "2-1-3",
+                  "role": "本線",
+                  "prob": 2.61
+                },
+                {
+                  "combo": "2-1-4",
+                  "role": "本線",
+                  "prob": 2.33
+                },
+                {
+                  "combo": "2-1-5",
+                  "role": "本線",
+                  "prob": 2.0
+                },
+                {
+                  "combo": "2-3-4",
+                  "role": "本線",
+                  "prob": 1.44
+                },
+                {
+                  "combo": "2-1-6",
+                  "role": "ズレ",
+                  "prob": 0.0
+                },
+                {
+                  "combo": "3-2-4",
+                  "role": "ズレ",
+                  "prob": 1.74
+                },
+                {
+                  "combo": "3-2-5",
+                  "role": "ズレ",
+                  "prob": 1.65
+                },
+                {
+                  "combo": "4-2-3",
+                  "role": "シナリオ穴",
+                  "prob": 0.0
+                }
+              ],
+              "flyModelVersion": "biwako_lane1_fly_current",
+              "flyOverlapPolicy": "allowed",
+              "flyTickets": [
+                {
+                  "combo": "2-1-3",
+                  "role": "1号艇飛び",
+                  "prob": 2.61
+                },
+                {
+                  "combo": "2-1-4",
+                  "role": "1号艇飛び",
+                  "prob": 2.33
+                },
+                {
+                  "combo": "2-1-5",
+                  "role": "1号艇飛び",
+                  "prob": 2.0
+                },
+                {
+                  "combo": "3-2-4",
+                  "role": "1号艇飛び",
+                  "prob": 1.74
+                },
+                {
+                  "combo": "3-2-5",
+                  "role": "1号艇飛び",
+                  "prob": 1.65
+                },
+                {
+                  "combo": "2-3-4",
+                  "role": "1号艇飛び",
+                  "prob": 1.44
+                },
+                {
+                  "combo": "2-1-6",
+                  "role": "1号艇飛び",
+                  "prob": 1.39
+                },
+                {
+                  "combo": "3-2-6",
+                  "role": "1号艇飛び",
+                  "prob": 1.33
+                },
+                {
+                  "combo": "2-3-5",
+                  "role": "1号艇飛び",
+                  "prob": 1.3
+                },
+                {
+                  "combo": "2-3-1",
+                  "role": "1号艇飛び",
+                  "prob": 1.26
+                }
+              ],
+              "probabilities": {
+                "win": {
+                  "1": 41.47,
+                  "2": 21.14,
+                  "3": 17.5,
+                  "4": 10.65,
+                  "5": 7.66,
+                  "6": 1.57
+                },
+                "second": {
+                  "1": 20.42,
+                  "2": 25.21,
+                  "3": 21.95,
+                  "4": 15.64,
+                  "5": 11.03,
+                  "6": 5.75
+                },
+                "third": {
+                  "1": 9.64,
+                  "2": 17.57,
+                  "3": 20.39,
+                  "4": 19.39,
+                  "5": 18.28,
+                  "6": 14.73
+                },
+                "lane1Fly": 63.2
+              }
+            }
+          ],
+          "live": [
+            {
+              "snapshotVersion": "biwako_prediction_snapshot_v1",
+              "stage": "live",
+              "engine": "biwako_engine_v1.2_refined",
+              "engineVersion": "1.2_refined",
+              "parameterVersion": "biwako_v1.2_refined_20260831",
+              "ticketModelVersion": "biwako_ticket_631_v1",
+              "ticketAllocation": {
+                "main": 6,
+                "deviation": 3,
+                "scenario_hole": 1
+              },
+              "normalTickets": [
+                {
+                  "combo": "1-2-3",
+                  "role": "本線",
+                  "prob": 3.35
+                },
+                {
+                  "combo": "1-2-5",
+                  "role": "本線",
+                  "prob": 3.26
+                },
+                {
+                  "combo": "3-1-4",
+                  "role": "本線",
+                  "prob": 2.07
+                },
+                {
+                  "combo": "3-1-5",
+                  "role": "本線",
+                  "prob": 2.0
+                },
+                {
+                  "combo": "3-1-2",
+                  "role": "本線",
+                  "prob": 1.9
+                },
+                {
+                  "combo": "3-1-6",
+                  "role": "本線",
+                  "prob": 1.53
+                },
+                {
+                  "combo": "2-3-5",
+                  "role": "ズレ",
+                  "prob": 1.79
+                },
+                {
+                  "combo": "2-3-4",
+                  "role": "ズレ",
+                  "prob": 1.77
+                },
+                {
+                  "combo": "4-2-3",
+                  "role": "ズレ",
+                  "prob": 0.0
+                },
+                {
+                  "combo": "5-2-3",
+                  "role": "シナリオ穴",
+                  "prob": 0.0
+                }
+              ],
+              "flyModelVersion": "biwako_lane1_fly_current",
+              "flyOverlapPolicy": "allowed",
+              "flyTickets": [
+                {
+                  "combo": "3-1-4",
+                  "role": "1号艇飛び",
+                  "prob": 2.07
+                },
+                {
+                  "combo": "3-1-5",
+                  "role": "1号艇飛び",
+                  "prob": 2.0
+                },
+                {
+                  "combo": "3-1-2",
+                  "role": "1号艇飛び",
+                  "prob": 1.9
+                },
+                {
+                  "combo": "2-3-5",
+                  "role": "1号艇飛び",
+                  "prob": 1.79
+                },
+                {
+                  "combo": "2-3-4",
+                  "role": "1号艇飛び",
+                  "prob": 1.77
+                },
+                {
+                  "combo": "3-1-6",
+                  "role": "1号艇飛び",
+                  "prob": 1.53
+                },
+                {
+                  "combo": "3-2-4",
+                  "role": "1号艇飛び",
+                  "prob": 1.49
+                },
+                {
+                  "combo": "2-1-3",
+                  "role": "1号艇飛び",
+                  "prob": 1.48
+                },
+                {
+                  "combo": "2-1-5",
+                  "role": "1号艇飛び",
+                  "prob": 1.44
+                },
+                {
+                  "combo": "3-2-5",
+                  "role": "1号艇飛び",
+                  "prob": 1.44
+                }
+              ],
+              "probabilities": {
+                "win": {
+                  "1": 39.47,
+                  "2": 19.24,
+                  "3": 20.94,
+                  "4": 10.19,
+                  "5": 8.72,
+                  "6": 1.44
+                },
+                "second": {
+                  "1": 21.39,
+                  "2": 24.52,
+                  "3": 22.88,
+                  "4": 14.16,
+                  "5": 10.85,
+                  "6": 6.2
+                },
+                "third": {
+                  "1": 10.07,
+                  "2": 16.76,
+                  "3": 19.92,
+                  "4": 19.19,
+                  "5": 19.38,
+                  "6": 14.69
+                },
+                "lane1Fly": 63.2
+              }
+            }
+          ]
+        },
+        "probabilityReviewStatus": "reviewed",
+        "probabilityReview": {
+          "1": {
+            "morningWin": 41.47,
+            "morningSecond": 20.42,
+            "morningThird": 9.64,
+            "win": 39.47,
+            "second": 21.39,
+            "third": 10.07,
+            "deltaWin": -2.0,
+            "deltaSecond": 0.97,
+            "deltaThird": 0.43
+          },
+          "2": {
+            "morningWin": 21.14,
+            "morningSecond": 25.21,
+            "morningThird": 17.57,
+            "win": 19.24,
+            "second": 24.52,
+            "third": 16.76,
+            "deltaWin": -1.9,
+            "deltaSecond": -0.69,
+            "deltaThird": -0.81
+          },
+          "3": {
+            "morningWin": 17.5,
+            "morningSecond": 21.95,
+            "morningThird": 20.39,
+            "win": 20.94,
+            "second": 22.88,
+            "third": 19.92,
+            "deltaWin": 3.44,
+            "deltaSecond": 0.93,
+            "deltaThird": -0.47
+          },
+          "4": {
+            "morningWin": 10.65,
+            "morningSecond": 15.64,
+            "morningThird": 19.39,
+            "win": 10.19,
+            "second": 14.16,
+            "third": 19.19,
+            "deltaWin": -0.46,
+            "deltaSecond": -1.48,
+            "deltaThird": -0.2
+          },
+          "5": {
+            "morningWin": 7.66,
+            "morningSecond": 11.03,
+            "morningThird": 18.28,
+            "win": 8.72,
+            "second": 10.85,
+            "third": 19.38,
+            "deltaWin": 1.06,
+            "deltaSecond": -0.18,
+            "deltaThird": 1.1
+          },
+          "6": {
+            "morningWin": 1.57,
+            "morningSecond": 5.75,
+            "morningThird": 14.73,
+            "win": 1.44,
+            "second": 6.2,
+            "third": 14.69,
+            "deltaWin": -0.13,
+            "deltaSecond": 0.45,
+            "deltaThird": -0.04
+          }
+        }
+      }
     },
     {
       "race": 3,
@@ -89305,56 +90633,57 @@
       "engineVersion": "1.2_refined",
       "engine_version": "biwako_engine_v1.2_refined",
       "parameter_version": "biwako_v1.2_refined_20260831",
-      "phase": "preliminary",
-      "finalPredictionStatus": "waiting_live_data",
+      "phase": "final",
+      "finalPredictionStatus": "complete",
       "predictionStage": {
-        "label": "仮予想",
-        "badge": "仮予想",
-        "statusText": "前データをびわこv1.2へ反映。直前データ取得後に本予想へ更新",
-        "color": "yellow"
+        "label": "本予想",
+        "badge": "本予想",
+        "statusText": "直前・展示・オリジナル展示を反映してびわこv1.2で再予想済み",
+        "color": "green"
       },
       "win": {
-        "1": 41.47,
-        "2": 21.14,
-        "3": 17.5,
-        "4": 10.65,
-        "5": 7.66,
-        "6": 1.57
+        "1": 39.47,
+        "2": 19.24,
+        "3": 20.94,
+        "4": 10.19,
+        "5": 8.72,
+        "6": 1.44
       },
       "second": {
-        "1": 20.42,
-        "2": 25.21,
-        "3": 21.95,
-        "4": 15.64,
-        "5": 11.03,
-        "6": 5.75
+        "1": 21.39,
+        "2": 24.52,
+        "3": 22.88,
+        "4": 14.16,
+        "5": 10.85,
+        "6": 6.2
       },
       "third": {
-        "1": 9.64,
-        "2": 17.57,
-        "3": 20.39,
-        "4": 19.39,
-        "5": 18.28,
-        "6": 14.73
+        "1": 10.07,
+        "2": 16.76,
+        "3": 19.92,
+        "4": 19.19,
+        "5": 19.38,
+        "6": 14.69
       },
       "top3": {
-        "1": 75.6,
-        "2": 61.98,
-        "3": 58.35,
-        "4": 45.04,
-        "5": 36.97,
-        "6": 22.05
+        "1": 75.33,
+        "2": 58.78,
+        "3": 61.67,
+        "4": 42.94,
+        "5": 38.94,
+        "6": 22.33
       },
-      "sab": "A",
+      "sab": "S",
       "sabDetail": {
-        "grade": "A",
-        "score": 73.9,
+        "grade": "S",
+        "score": 79.7,
         "reasons": [
-          "head_max=0.415",
-          "head_gap=0.203",
-          "primary_scenario_share=0.358",
-          "win_entropy=0.837",
-          "water_incomplete"
+          "head_max=0.395",
+          "head_gap=0.185",
+          "primary_scenario_share=0.347",
+          "win_entropy=0.847",
+          "exhibition_complete",
+          "original_exhibition_complete"
         ]
       },
       "lane1FlyProbability": 63.2,
@@ -89365,9 +90694,9 @@
         "conditionCount": 4,
         "conditions": {
           "A": true,
-          "B": true,
+          "B": false,
           "C": true,
-          "D": false,
+          "D": true,
           "E": true
         }
       },
@@ -89375,50 +90704,50 @@
         {
           "combo": "1-2-3",
           "role": "本線",
-          "prob": 3.68
+          "prob": 3.35
         },
         {
-          "combo": "1-2-4",
+          "combo": "1-2-5",
           "role": "本線",
-          "prob": 3.5
+          "prob": 3.26
         },
         {
-          "combo": "2-1-3",
+          "combo": "3-1-4",
           "role": "本線",
-          "prob": 2.61
+          "prob": 2.07
         },
         {
-          "combo": "2-1-4",
-          "role": "本線",
-          "prob": 2.33
-        },
-        {
-          "combo": "2-1-5",
+          "combo": "3-1-5",
           "role": "本線",
           "prob": 2.0
         },
         {
-          "combo": "2-3-4",
+          "combo": "3-1-2",
           "role": "本線",
-          "prob": 1.44
+          "prob": 1.9
         },
         {
-          "combo": "2-1-6",
+          "combo": "3-1-6",
+          "role": "本線",
+          "prob": 1.53
+        },
+        {
+          "combo": "2-3-5",
+          "role": "ズレ",
+          "prob": 1.79
+        },
+        {
+          "combo": "2-3-4",
+          "role": "ズレ",
+          "prob": 1.77
+        },
+        {
+          "combo": "4-2-3",
           "role": "ズレ",
           "prob": 0.0
         },
         {
-          "combo": "3-2-4",
-          "role": "ズレ",
-          "prob": 1.74
-        },
-        {
-          "combo": "3-2-5",
-          "role": "ズレ",
-          "prob": 1.65
-        },
-        {
-          "combo": "4-2-3",
+          "combo": "5-2-3",
           "role": "シナリオ穴",
           "prob": 0.0
         }
@@ -89426,104 +90755,104 @@
       "balance": [],
       "aiUpset": [
         {
-          "combo": "2-1-3",
+          "combo": "3-1-4",
           "role": "1号艇飛び",
-          "prob": 2.61
+          "prob": 2.07
         },
         {
-          "combo": "2-1-4",
-          "role": "1号艇飛び",
-          "prob": 2.33
-        },
-        {
-          "combo": "2-1-5",
+          "combo": "3-1-5",
           "role": "1号艇飛び",
           "prob": 2.0
         },
         {
-          "combo": "3-2-4",
+          "combo": "3-1-2",
           "role": "1号艇飛び",
-          "prob": 1.74
-        },
-        {
-          "combo": "3-2-5",
-          "role": "1号艇飛び",
-          "prob": 1.65
-        },
-        {
-          "combo": "2-3-4",
-          "role": "1号艇飛び",
-          "prob": 1.44
-        },
-        {
-          "combo": "2-1-6",
-          "role": "1号艇飛び",
-          "prob": 1.39
-        },
-        {
-          "combo": "3-2-6",
-          "role": "1号艇飛び",
-          "prob": 1.33
+          "prob": 1.9
         },
         {
           "combo": "2-3-5",
           "role": "1号艇飛び",
-          "prob": 1.3
+          "prob": 1.79
         },
         {
-          "combo": "2-3-1",
+          "combo": "2-3-4",
           "role": "1号艇飛び",
-          "prob": 1.26
+          "prob": 1.77
+        },
+        {
+          "combo": "3-1-6",
+          "role": "1号艇飛び",
+          "prob": 1.53
+        },
+        {
+          "combo": "3-2-4",
+          "role": "1号艇飛び",
+          "prob": 1.49
+        },
+        {
+          "combo": "2-1-3",
+          "role": "1号艇飛び",
+          "prob": 1.48
+        },
+        {
+          "combo": "2-1-5",
+          "role": "1号艇飛び",
+          "prob": 1.44
+        },
+        {
+          "combo": "3-2-5",
+          "role": "1号艇飛び",
+          "prob": 1.44
         }
       ],
       "tickets": [
         {
           "combo": "1-2-3",
           "role": "本線",
-          "prob": 3.68
+          "prob": 3.35
         },
         {
-          "combo": "1-2-4",
+          "combo": "1-2-5",
           "role": "本線",
-          "prob": 3.5
+          "prob": 3.26
         },
         {
-          "combo": "2-1-3",
+          "combo": "3-1-4",
           "role": "本線",
-          "prob": 2.61
+          "prob": 2.07
         },
         {
-          "combo": "2-1-4",
-          "role": "本線",
-          "prob": 2.33
-        },
-        {
-          "combo": "2-1-5",
+          "combo": "3-1-5",
           "role": "本線",
           "prob": 2.0
         },
         {
-          "combo": "2-3-4",
+          "combo": "3-1-2",
           "role": "本線",
-          "prob": 1.44
+          "prob": 1.9
         },
         {
-          "combo": "2-1-6",
+          "combo": "3-1-6",
+          "role": "本線",
+          "prob": 1.53
+        },
+        {
+          "combo": "2-3-5",
+          "role": "ズレ",
+          "prob": 1.79
+        },
+        {
+          "combo": "2-3-4",
+          "role": "ズレ",
+          "prob": 1.77
+        },
+        {
+          "combo": "4-2-3",
           "role": "ズレ",
           "prob": 0.0
         },
         {
-          "combo": "3-2-4",
-          "role": "ズレ",
-          "prob": 1.74
-        },
-        {
-          "combo": "3-2-5",
-          "role": "ズレ",
-          "prob": 1.65
-        },
-        {
-          "combo": "4-2-3",
+          "combo": "5-2-3",
           "role": "シナリオ穴",
           "prob": 0.0
         }
@@ -89539,54 +90868,54 @@
           {
             "combo": "1-2-3",
             "role": "本線",
-            "prob": 3.68
+            "prob": 3.35
           },
           {
-            "combo": "1-2-4",
+            "combo": "1-2-5",
             "role": "本線",
-            "prob": 3.5
+            "prob": 3.26
           },
           {
-            "combo": "2-1-3",
+            "combo": "3-1-4",
             "role": "本線",
-            "prob": 2.61
+            "prob": 2.07
           },
           {
-            "combo": "2-1-4",
-            "role": "本線",
-            "prob": 2.33
-          },
-          {
-            "combo": "2-1-5",
+            "combo": "3-1-5",
             "role": "本線",
             "prob": 2.0
           },
           {
-            "combo": "2-3-4",
+            "combo": "3-1-2",
             "role": "本線",
-            "prob": 1.44
+            "prob": 1.9
+          },
+          {
+            "combo": "3-1-6",
+            "role": "本線",
+            "prob": 1.53
           }
         ],
         "deviation": [
           {
-            "combo": "2-1-6",
+            "combo": "2-3-5",
+            "role": "ズレ",
+            "prob": 1.79
+          },
+          {
+            "combo": "2-3-4",
+            "role": "ズレ",
+            "prob": 1.77
+          },
+          {
+            "combo": "4-2-3",
             "role": "ズレ",
             "prob": 0.0
-          },
-          {
-            "combo": "3-2-4",
-            "role": "ズレ",
-            "prob": 1.74
-          },
-          {
-            "combo": "3-2-5",
-            "role": "ズレ",
-            "prob": 1.65
           }
         ],
         "scenarioHole": [
           {
-            "combo": "4-2-3",
+            "combo": "5-2-3",
             "role": "シナリオ穴",
             "prob": 0.0
           }
@@ -89595,149 +90924,149 @@
           {
             "combo": "1-2-3",
             "role": "本線",
-            "prob": 3.68
+            "prob": 3.35
           },
           {
-            "combo": "1-2-4",
+            "combo": "1-2-5",
             "role": "本線",
-            "prob": 3.5
+            "prob": 3.26
           },
           {
-            "combo": "2-1-3",
+            "combo": "3-1-4",
             "role": "本線",
-            "prob": 2.61
+            "prob": 2.07
           },
           {
-            "combo": "2-1-4",
-            "role": "本線",
-            "prob": 2.33
-          },
-          {
-            "combo": "2-1-5",
+            "combo": "3-1-5",
             "role": "本線",
             "prob": 2.0
           },
           {
-            "combo": "2-3-4",
+            "combo": "3-1-2",
             "role": "本線",
-            "prob": 1.44
+            "prob": 1.9
           },
           {
-            "combo": "2-1-6",
+            "combo": "3-1-6",
+            "role": "本線",
+            "prob": 1.53
+          },
+          {
+            "combo": "2-3-5",
+            "role": "ズレ",
+            "prob": 1.79
+          },
+          {
+            "combo": "2-3-4",
+            "role": "ズレ",
+            "prob": 1.77
+          },
+          {
+            "combo": "4-2-3",
             "role": "ズレ",
             "prob": 0.0
           },
           {
-            "combo": "3-2-4",
-            "role": "ズレ",
-            "prob": 1.74
-          },
-          {
-            "combo": "3-2-5",
-            "role": "ズレ",
-            "prob": 1.65
-          },
-          {
-            "combo": "4-2-3",
+            "combo": "5-2-3",
             "role": "シナリオ穴",
             "prob": 0.0
           }
         ]
       },
       "flyPrediction": {
-        "status": "morning",
+        "status": "live",
         "modelVersion": "biwako_lane1_fly_current",
         "overlapPolicy": "allowed",
         "probability": 63.2,
         "tickets": [
           {
-            "combo": "2-1-3",
+            "combo": "3-1-4",
             "role": "1号艇飛び",
-            "prob": 2.61
+            "prob": 2.07
           },
           {
-            "combo": "2-1-4",
-            "role": "1号艇飛び",
-            "prob": 2.33
-          },
-          {
-            "combo": "2-1-5",
+            "combo": "3-1-5",
             "role": "1号艇飛び",
             "prob": 2.0
           },
           {
-            "combo": "3-2-4",
+            "combo": "3-1-2",
             "role": "1号艇飛び",
-            "prob": 1.74
-          },
-          {
-            "combo": "3-2-5",
-            "role": "1号艇飛び",
-            "prob": 1.65
-          },
-          {
-            "combo": "2-3-4",
-            "role": "1号艇飛び",
-            "prob": 1.44
-          },
-          {
-            "combo": "2-1-6",
-            "role": "1号艇飛び",
-            "prob": 1.39
-          },
-          {
-            "combo": "3-2-6",
-            "role": "1号艇飛び",
-            "prob": 1.33
+            "prob": 1.9
           },
           {
             "combo": "2-3-5",
             "role": "1号艇飛び",
-            "prob": 1.3
+            "prob": 1.79
           },
           {
-            "combo": "2-3-1",
+            "combo": "2-3-4",
             "role": "1号艇飛び",
-            "prob": 1.26
+            "prob": 1.77
+          },
+          {
+            "combo": "3-1-6",
+            "role": "1号艇飛び",
+            "prob": 1.53
+          },
+          {
+            "combo": "3-2-4",
+            "role": "1号艇飛び",
+            "prob": 1.49
+          },
+          {
+            "combo": "2-1-3",
+            "role": "1号艇飛び",
+            "prob": 1.48
+          },
+          {
+            "combo": "2-1-5",
+            "role": "1号艇飛び",
+            "prob": 1.44
+          },
+          {
+            "combo": "3-2-5",
+            "role": "1号艇飛び",
+            "prob": 1.44
           }
         ]
       },
       "scenario": {
         "primary": {
           "name": "1_escape_2_sashi",
-          "score": 0.6237017418497821,
-          "share": 0.3580982941644034
+          "score": 0.6164465965680147,
+          "share": 0.3474588908167072
         },
         "ranking": [
           {
             "name": "1_escape_2_sashi",
-            "score": 0.6237017418497821,
-            "share": 0.3580982941644034
-          },
-          {
-            "name": "2_sashi",
-            "score": 0.2936898896387208,
-            "share": 0.16862202145057958
+            "score": 0.6164465965680147,
+            "share": 0.3474588908167072
           },
           {
             "name": "3_attack",
-            "score": 0.26716960111871,
-            "share": 0.15339540038712426
+            "score": 0.3419828244477373,
+            "share": 0.19275793478708117
+          },
+          {
+            "name": "2_sashi",
+            "score": 0.26958931497891586,
+            "share": 0.1519534780143359
           },
           {
             "name": "4_to_5_link",
-            "score": 0.22129924050994954,
-            "share": 0.12705893732388757
-          },
-          {
-            "name": "4_attack",
-            "score": 0.1776072637491346,
-            "share": 0.10197319313418012
+            "score": 0.21553075488597853,
+            "share": 0.12148347877415369
           },
           {
             "name": "outer_chaos",
-            "score": 0.15823768874916216,
-            "share": 0.09085215353982512
+            "score": 0.168842658320526,
+            "share": 0.09516782655498275
+          },
+          {
+            "name": "4_attack",
+            "score": 0.16176477370573022,
+            "share": 0.09117839105273931
           }
         ]
       },
@@ -89795,7 +91124,85 @@
         "vulnerability_sum": 0.45000000000000007,
         "core_attackers": 2
       },
-      "liveAdjustment": null,
+      "liveAdjustment": {
+        "exhibition_signal_by_lane": {
+          "1": -1.0,
+          "2": 0.6,
+          "3": 0.19999999999999996,
+          "4": -0.19999999999999996,
+          "5": 1.0,
+          "6": -0.6000000000000001
+        },
+        "slit_geometry": {
+          "lineup": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "st_by_course": {
+            "1": 0.01,
+            "2": 0.08,
+            "3": 0.0,
+            "4": 0.36,
+            "5": 0.04,
+            "6": 0.15
+          },
+          "dent_by_course": [
+            2,
+            4
+          ],
+          "attack_courses": [
+            3
+          ],
+          "attack_position": 3,
+          "wall_strength": {
+            "2": 0.0,
+            "3": 0.0
+          },
+          "outer_link": {
+            "5": 0.0,
+            "6": 0.0
+          },
+          "outer_attack_courses": [
+            5
+          ]
+        },
+        "original_exhibition_signal_by_lane": {
+          "1": {
+            "sum": 1.0,
+            "turn": 0.6,
+            "straight": -0.6000000000000001
+          },
+          "2": {
+            "sum": 0.19999999999999996,
+            "turn": -1.0,
+            "straight": -0.19999999999999996
+          },
+          "3": {
+            "sum": 0.6,
+            "turn": 0.19999999999999996,
+            "straight": 0.19999999999999996
+          },
+          "4": {
+            "sum": -1.0,
+            "turn": 1.0,
+            "straight": -1.0
+          },
+          "5": {
+            "sum": -0.6000000000000001,
+            "turn": -0.6000000000000001,
+            "straight": 0.6
+          },
+          "6": {
+            "sum": -0.19999999999999996,
+            "turn": -0.19999999999999996,
+            "straight": 1.0
+          }
+        }
+      },
       "rules": {
         "odds_used": false,
         "result_used": false,
@@ -89875,15 +91282,15 @@
         "required": true,
         "baseApplied": true,
         "baseLabel": "びわこv1.2仮予想",
-        "realtimeApplied": false,
+        "realtimeApplied": true,
         "realtimeLabel": "進入・展示・スリット・オリジナル展示反映",
-        "reviewed": false,
+        "reviewed": true,
         "reviewLabel": "びわこv1.2本予想"
       },
       "diagnostics": {
         "oddsUsedForPrediction": false,
         "resultUsedForPrediction": false,
-        "engineStage": "preliminary"
+        "engineStage": "final"
       },
       "prediction_history": {
         "morning": [
@@ -90033,7 +91440,224 @@
               "lane1Fly": 63.2
             }
           }
+        ],
+        "live": [
+          {
+            "snapshotVersion": "biwako_prediction_snapshot_v1",
+            "stage": "live",
+            "engine": "biwako_engine_v1.2_refined",
+            "engineVersion": "1.2_refined",
+            "parameterVersion": "biwako_v1.2_refined_20260831",
+            "ticketModelVersion": "biwako_ticket_631_v1",
+            "ticketAllocation": {
+              "main": 6,
+              "deviation": 3,
+              "scenario_hole": 1
+            },
+            "normalTickets": [
+              {
+                "combo": "1-2-3",
+                "role": "本線",
+                "prob": 3.35
+              },
+              {
+                "combo": "1-2-5",
+                "role": "本線",
+                "prob": 3.26
+              },
+              {
+                "combo": "3-1-4",
+                "role": "本線",
+                "prob": 2.07
+              },
+              {
+                "combo": "3-1-5",
+                "role": "本線",
+                "prob": 2.0
+              },
+              {
+                "combo": "3-1-2",
+                "role": "本線",
+                "prob": 1.9
+              },
+              {
+                "combo": "3-1-6",
+                "role": "本線",
+                "prob": 1.53
+              },
+              {
+                "combo": "2-3-5",
+                "role": "ズレ",
+                "prob": 1.79
+              },
+              {
+                "combo": "2-3-4",
+                "role": "ズレ",
+                "prob": 1.77
+              },
+              {
+                "combo": "4-2-3",
+                "role": "ズレ",
+                "prob": 0.0
+              },
+              {
+                "combo": "5-2-3",
+                "role": "シナリオ穴",
+                "prob": 0.0
+              }
+            ],
+            "flyModelVersion": "biwako_lane1_fly_current",
+            "flyOverlapPolicy": "allowed",
+            "flyTickets": [
+              {
+                "combo": "3-1-4",
+                "role": "1号艇飛び",
+                "prob": 2.07
+              },
+              {
+                "combo": "3-1-5",
+                "role": "1号艇飛び",
+                "prob": 2.0
+              },
+              {
+                "combo": "3-1-2",
+                "role": "1号艇飛び",
+                "prob": 1.9
+              },
+              {
+                "combo": "2-3-5",
+                "role": "1号艇飛び",
+                "prob": 1.79
+              },
+              {
+                "combo": "2-3-4",
+                "role": "1号艇飛び",
+                "prob": 1.77
+              },
+              {
+                "combo": "3-1-6",
+                "role": "1号艇飛び",
+                "prob": 1.53
+              },
+              {
+                "combo": "3-2-4",
+                "role": "1号艇飛び",
+                "prob": 1.49
+              },
+              {
+                "combo": "2-1-3",
+                "role": "1号艇飛び",
+                "prob": 1.48
+              },
+              {
+                "combo": "2-1-5",
+                "role": "1号艇飛び",
+                "prob": 1.44
+              },
+              {
+                "combo": "3-2-5",
+                "role": "1号艇飛び",
+                "prob": 1.44
+              }
+            ],
+            "probabilities": {
+              "win": {
+                "1": 39.47,
+                "2": 19.24,
+                "3": 20.94,
+                "4": 10.19,
+                "5": 8.72,
+                "6": 1.44
+              },
+              "second": {
+                "1": 21.39,
+                "2": 24.52,
+                "3": 22.88,
+                "4": 14.16,
+                "5": 10.85,
+                "6": 6.2
+              },
+              "third": {
+                "1": 10.07,
+                "2": 16.76,
+                "3": 19.92,
+                "4": 19.19,
+                "5": 19.38,
+                "6": 14.69
+              },
+              "lane1Fly": 63.2
+            }
+          }
         ]
+      },
+      "probabilityReviewStatus": "reviewed",
+      "probabilityReview": {
+        "1": {
+          "morningWin": 41.47,
+          "morningSecond": 20.42,
+          "morningThird": 9.64,
+          "win": 39.47,
+          "second": 21.39,
+          "third": 10.07,
+          "deltaWin": -2.0,
+          "deltaSecond": 0.97,
+          "deltaThird": 0.43
+        },
+        "2": {
+          "morningWin": 21.14,
+          "morningSecond": 25.21,
+          "morningThird": 17.57,
+          "win": 19.24,
+          "second": 24.52,
+          "third": 16.76,
+          "deltaWin": -1.9,
+          "deltaSecond": -0.69,
+          "deltaThird": -0.81
+        },
+        "3": {
+          "morningWin": 17.5,
+          "morningSecond": 21.95,
+          "morningThird": 20.39,
+          "win": 20.94,
+          "second": 22.88,
+          "third": 19.92,
+          "deltaWin": 3.44,
+          "deltaSecond": 0.93,
+          "deltaThird": -0.47
+        },
+        "4": {
+          "morningWin": 10.65,
+          "morningSecond": 15.64,
+          "morningThird": 19.39,
+          "win": 10.19,
+          "second": 14.16,
+          "third": 19.19,
+          "deltaWin": -0.46,
+          "deltaSecond": -1.48,
+          "deltaThird": -0.2
+        },
+        "5": {
+          "morningWin": 7.66,
+          "morningSecond": 11.03,
+          "morningThird": 18.28,
+          "win": 8.72,
+          "second": 10.85,
+          "third": 19.38,
+          "deltaWin": 1.06,
+          "deltaSecond": -0.18,
+          "deltaThird": 1.1
+        },
+        "6": {
+          "morningWin": 1.57,
+          "morningSecond": 5.75,
+          "morningThird": 14.73,
+          "win": 1.44,
+          "second": 6.2,
+          "third": 14.69,
+          "deltaWin": -0.13,
+          "deltaSecond": 0.45,
+          "deltaThird": -0.04
+        }
       }
     },
     "3": {
@@ -97317,12 +98941,12 @@
     "engine_version": "biwako_engine_v1.2_refined",
     "oddsUsedForPrediction": false,
     "resultUsedForPrediction": false,
-    "preliminaryRaceCount": 11,
-    "finalRaceCount": 1,
-    "updatedRaces": [],
-    "skippedRaces": [
+    "preliminaryRaceCount": 10,
+    "finalRaceCount": 2,
+    "updatedRaces": [
       2
     ],
+    "skippedRaces": [],
     "playerIdUnresolved": []
   }
 }
