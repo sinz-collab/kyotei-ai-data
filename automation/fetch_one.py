@@ -8,7 +8,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -127,6 +127,33 @@ def split_values(value: object) -> list[str]:
     return [part for part in re.split(r"\s+", str(value).strip()) if part]
 
 
+def next_day_tide_from_tables(tables: list, date: str) -> dict | None:
+    """Read tomorrow's events from the same source's monthly forecast table."""
+    target = datetime.strptime(date, "%Y-%m-%d") + timedelta(days=1)
+    pattern = rf"^0?{target.month}月\s*0?{target.day}日"
+    for table in tables:
+        if table.shape[1] < 5:
+            continue
+        for row in table.itertuples(index=False, name=None):
+            if not re.match(pattern, str(row[0]).strip()):
+                continue
+            events = []
+            for kind, time_cell, level_cell in (("満潮", row[1], row[2]), ("干潮", row[3], row[4])):
+                times = re.findall(r"\b(\d{1,2}:\d{2})\b", str(time_cell))
+                levels = re.findall(r"(-?\d+)\s*cm", str(level_cell))
+                if len(times) != len(levels):
+                    return None
+                for time_text, level in zip(times, levels):
+                    hour, minute = map(int, time_text.split(":"))
+                    if not (0 <= hour < 24 and 0 <= minute < 60):
+                        return None
+                    events.append({"type": kind, "time": time_text, "level": int(level)})
+            if events:
+                events.sort(key=lambda item: tuple(map(int, item["time"].split(":"))))
+                return {"date": target.date().isoformat(), "events": events}
+    return None
+
+
 def fetch_tide(venue: dict, date: str, output_dir: Path) -> dict:
     url = venue.get("tide_url", "")
     if not url:
@@ -162,6 +189,10 @@ def fetch_tide(venue: dict, date: str, output_dir: Path) -> dict:
         }
         
         payload = add_tide_type(payload, html, date)
+        if venue.get("slug") == "wakamatsu":
+            next_day = next_day_tide_from_tables(tables, date)
+            if next_day:
+                payload["nextDay"] = next_day
         
         output_dir.mkdir(parents=True, exist_ok=True)
         (output_dir / "tide_today.json").write_text(

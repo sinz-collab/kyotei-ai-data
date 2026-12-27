@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
-from datetime import date
+from datetime import date, timedelta
 import json
 import math
 from pathlib import Path
@@ -137,6 +137,19 @@ def _tide_input(payload: dict[str, Any], race: dict[str, Any]) -> dict[str, Any]
         if event_match and level is not None and kind:
             minute = int(event_match.group(1)) * 60 + int(event_match.group(2))
             events.append((minute, kind, str(event.get("time")), level))
+    # Keep today's event list unchanged; only the RC1 adapter reads tomorrow.
+    next_day = tide.get("nextDay")
+    if isinstance(next_day, dict) and next_day.get("date") == (date.fromisoformat(target_date) + timedelta(days=1)).isoformat():
+        for event in next_day.get("events") or []:
+            if not isinstance(event, dict):
+                continue
+            event_match = re.fullmatch(r"(\d{1,2}):(\d{2})", str(event.get("time") or ""))
+            level = _number(event.get("level"))
+            kind = event.get("type")
+            if event_match and level is not None and kind in {"満潮", "干潮"}:
+                hour, minute = map(int, event_match.groups())
+                if 0 <= hour < 24 and 0 <= minute < 60:
+                    events.append((1440 + hour * 60 + minute, kind, str(event.get("time")), level))
     events.sort()
     previous = next((event for event in reversed(events) if event[0] <= race_minute), None)
     following = next((event for event in events if event[0] > race_minute), None)
