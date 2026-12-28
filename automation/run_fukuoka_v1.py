@@ -26,6 +26,7 @@ if str(RESTORE_ENGINE_DIR) not in sys.path:
 
 from fukuoka_prediction_engine_v1_0 import FukuokaPredictionEngineV10  # noqa: E402
 from fukuoka_fly_tickets_v14 import tickets_v14  # noqa: E402
+from fukuoka_fly_tickets_entry import tickets_with_actual_entry  # noqa: E402
 from fukuoka_restore_candidate_v1 import predict_restored  # noqa: E402
 from lane1_fly_v1 import predict_lane1_fly  # noqa: E402
 
@@ -586,7 +587,8 @@ def build_fly_prediction(
         attach_live_domain(race_input, documents)
 
     try:
-        reference = tickets_v14(race_input)
+        reference = (tickets_with_actual_entry(race_input)
+                     if stage == "live" else tickets_v14(race_input))
         if reference["stage"] != stage:
             raise ValueError(f"{stage}_inputs_incomplete")
     except (ValueError, RuntimeError) as exc:
