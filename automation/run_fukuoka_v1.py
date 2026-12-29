@@ -5,8 +5,11 @@ import json
 import math
 import re
 import sys
+import shutil
+import subprocess
+import importlib.util
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -506,6 +509,94 @@ def format_restored_prediction(
     }
 
 
+
+# H is enabled for new races only; official historical snapshots remain unchanged.
+H_EFFECTIVE_DATE = "2026-12-30"
+H_MODEL = "fukuoka_h_switch_20261229"
+
+def h_cutoff(payload: dict, race: dict) -> datetime:
+    return datetime.fromisoformat(f"{payload['date']}T{race['deadline']}:00+09:00")
+
+def h_node() -> str | None:
+    node = shutil.which("node")
+    if node:
+        return node
+    # Python Playwright already provides a Node runtime on the LIVE VPS.
+    spec = importlib.util.find_spec("playwright")
+    if spec and spec.origin:
+        bundled = Path(spec.origin).parent / "driver" / "node"
+        if bundled.is_file():
+            return str(bundled)
+    return None
+
+def apply_h_switch(payload: dict, race: dict, prediction: dict,
+                   current_prediction: dict, documents: dict | None,
+                   *, now: datetime | None = None) -> dict:
+    if (payload.get("venueId") != "fukuoka" or
+        payload.get("date", "") < H_EFFECTIVE_DATE or
+        prediction.get("phase") != "final" or not documents):
+        return prediction
+    try:
+        cutoff = h_cutoff(payload, race)
+        live_clock = now is None
+        now = now or datetime.now(timezone.utc)
+        start = cutoff.replace(hour=0, minute=0, second=0, microsecond=0)
+        if not start <= now < cutoff:
+            return prediction
+        for key in ("direct", "exhibition", "original_exhibition"):
+            doc = documents[key]
+            if (doc.get("date") != payload["date"] or doc.get("venue") != "fukuoka" or
+                int(doc.get("race_no")) != int(race["race"]) or
+                doc.get("status") != "complete" or not doc.get("complete") or
+                not start <= datetime.fromisoformat(doc["fetched_at"]) < cutoff):
+                return prediction
+        node = h_node()
+        if not node:
+            print("fukuoka H skipped: Node runtime unavailable", file=sys.stderr)
+            return prediction
+        safe_race = {k: deepcopy(race[k]) for k in ("race", "deadline", "eventDay", "racers", "entries") if k in race}
+        attach_live_domain(safe_race, documents)
+        args = {"payload": {k: payload[k] for k in ("venueId", "date", "eventDay") if k in payload},
+                "race": safe_race,
+                "pred": {k: prediction[k] for k in ("phase", "win", "second", "third", "tickets")},
+                "raw": {"win": current_prediction["win"]},
+                "docs": {k: documents[k] for k in ("direct", "exhibition", "original_exhibition")}}
+        proc = subprocess.run([node, str(RESTORE_ENGINE_DIR / "fukuoka_h_switch.js")],
+                              input=json.dumps(args, ensure_ascii=False), text=True,
+                              capture_output=True, timeout=5, check=True)
+        value = json.loads(proc.stdout)
+        if value is None:
+            return prediction
+        # Do not publish malformed or partial H output.
+        tickets = value["tickets"]
+        if len(tickets) != 10 or len({t["combo"] for t in tickets}) != 10:
+            return prediction
+        for field in ("win", "second", "third"):
+            row = value[field]
+            if (set(row) != {str(i) for i in range(1,7)} or
+                any(not math.isfinite(v) or v < 0 or v > 100 for v in row.values()) or
+                abs(sum(row.values()) - 100) > .002):
+                return prediction
+        if live_clock and datetime.now(timezone.utc) >= cutoff:
+            # Protect live cutoff if calculation crossed it; replay tests pass an historical clock.
+            return prediction
+        out = deepcopy(prediction)
+        out["hSwitch"] = {"model": H_MODEL, "applied": True, "gate": value["gate"],
+                          "linkedCourses": value["activated"], "baselineWin": deepcopy(prediction["win"])}
+        for field in ("win", "second", "third", "tickets"):
+            out[field] = deepcopy(value[field])
+        for key, part in (("ai", tickets[:6]), ("balance", tickets[6:8]), ("aiUpset", tickets[8:])):
+            out[key] = deepcopy(part)
+        for key, part in (("Main6", tickets[:6]), ("Zure2", tickets[6:8]), ("Ana2", tickets[8:])):
+            out[key] = [t["combo"] for t in part]
+        out["scenario"]["model"] = H_MODEL
+        out["predictionStage"]["statusText"] = "福岡H：予測スリット優位条件成立・外艇連動補正"
+        return out
+    except (ValueError, TypeError, KeyError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"fukuoka H skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return prediction
+
+
 def current_prediction_complete(prediction: Any, phase: str | None = None) -> bool:
     if not isinstance(prediction, dict) or prediction.get("engine") != CURRENT_ENGINE_ID:
         return False
@@ -581,6 +672,9 @@ def build_fly_prediction(
 ) -> dict[str, Any]:
     race_input = deepcopy(race)
     race_input["prediction"] = deepcopy(prediction)
+    baseline_win = (prediction.get("hSwitch") or {}).get("baselineWin")
+    if baseline_win is not None:
+        race_input["prediction"]["win"] = deepcopy(baseline_win)
     if stage == "morning":
         race_input["live"] = {}
     elif documents is not None:
@@ -689,6 +783,16 @@ def apply_predictions(
             predictions[str(race_no)] = deepcopy(current)
             skipped.append(race_no)
             continue
+        if phase == "final" and prediction_complete(current, "final") and (current.get("hSwitch") or {}).get("applied"):
+            try:
+                if datetime.now(timezone.utc) >= h_cutoff(payload, race):
+                    predictions[str(race_no)] = deepcopy(current)
+                    skipped.append(race_no)
+                    continue
+            except (ValueError, KeyError):
+                predictions[str(race_no)] = deepcopy(current)
+                skipped.append(race_no)
+                continue
         documents = None
         if phase == "final":
             documents = live_documents(live_base / f"{race_no:02d}", target_date, race_no)
@@ -734,6 +838,7 @@ def apply_predictions(
             documents,
         )
         if phase == "final":
+            prediction = apply_h_switch(payload, race, prediction, current_prediction, documents)
             add_lane1_fly_probability(
                 race["predictionPre"],
                 payload,
@@ -841,3 +946,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
