@@ -1,0 +1,34 @@
+name: Publish lightweight scores
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/live/**/result.json'
+      - 'scripts/build_scores.mjs'
+      - '.github/workflows/scores-public.yml'
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: lightweight-scores
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          sparse-checkout: scripts/build_scores.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/build_scores.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
