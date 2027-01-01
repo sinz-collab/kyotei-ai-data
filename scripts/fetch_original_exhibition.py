@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 from html import unescape
 from typing import Any
@@ -60,6 +61,47 @@ def parse_original_exhibition(html_text: str, body_text: str, race_no: int) -> d
         for row in rows
     )
     return {"entries": rows, "_published": published, "_complete": complete}
+
+
+def _positive_time(value: Any) -> bool:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(number) and number > 0
+
+
+def qualify_ashiya_original(parsed: dict[str, Any]) -> dict[str, Any]:
+    """Ashiya can finish collecting without a lap measurement.
+
+    Never fabricate a lap or retain incompatible SUM columns. Keep raw
+    missing values and distinguish a usable reduced snapshot from full data.
+    """
+    rows = parsed.get("entries") or []
+    if sorted(row.get("lane") for row in rows) != list(range(1, 7)):
+        return parsed
+    if not all(
+        _positive_time(row.get(key))
+        for row in rows for key in ("turn_time", "straight_time")
+    ):
+        return {**parsed, "_complete": False}
+    if all(_positive_time(row.get("lap_time")) for row in rows):
+        return parsed
+    reduced = []
+    for row in rows:
+        clean = dict(row)
+        if not _positive_time(clean.get("lap_time")):
+            clean["lap_time"] = None
+        for key in ("sum_lap", "sum_exhibition", "sum", "sum_difference"):
+            clean.pop(key, None)
+        reduced.append(clean)
+    return {
+        **parsed,
+        "entries": reduced,
+        "lap_time_missing": True,
+        "_published": True,
+        "_complete": True,
+    }
 
 
 def _kiryu_number(value: str) -> float | None:

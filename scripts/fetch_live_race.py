@@ -14,6 +14,7 @@ from fetch_original_exhibition import (
     merge_kiryu_original_exhibition,
     parse_kiryu_original_exhibition,
     parse_original_exhibition,
+    qualify_ashiya_original,
 )
 from fetch_result import official_result_url, parse_result
 from live_common import atomic_write_json, is_fetch_window, load_json, now_local
@@ -103,7 +104,15 @@ def save_document(
         and (
             (
                 previous.get("complete") is True
-                and document.get("complete") is not True
+                and (
+                    document.get("complete") is not True
+                    or (
+                        target["venue"] == "ashiya"
+                        and item_type == "original_exhibition"
+                        and document["data"].get("lap_time_missing") is True
+                        and not previous_data.get("lap_time_missing")
+                    )
+                )
             )
             or (
                 previous.get("status") == "partial"
@@ -180,7 +189,14 @@ class LiveSourceClient:
                 await page.content(), await page.locator("body").inner_text(),
                 target["race_no"],
             )
-            if parsed["_complete"] or attempt == 2:
+            # Give Ashiya's normal lap data the full hydration window
+            # before accepting an otherwise complete reduced snapshot.
+            if target["venue"] == "ashiya":
+                candidate = qualify_ashiya_original(parsed)
+                if attempt == 2 or (candidate["_complete"] and not candidate.get("lap_time_missing")):
+                    parsed = candidate
+                    break
+            elif parsed["_complete"] or attempt == 2:
                 break
             await page.wait_for_timeout(700)
         if not parsed["_complete"]:
