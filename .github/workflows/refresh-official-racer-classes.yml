@@ -5,6 +5,10 @@ on:
     # Verify before the 06:00 JST official morning publication.
     - cron: "40 20 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/refresh-official-racer-classes.yml
 
 permissions:
   contents: write
