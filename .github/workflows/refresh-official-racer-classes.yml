@@ -1,0 +1,86 @@
+name: Refresh official racer class master
+
+on:
+  schedule:
+    # Verify before the 06:00 JST official morning publication.
+    - cron: "40 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: morning-official-publish
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install official archive reader
+        run: python -m pip install lhafile==0.3.1
+      - name: Validate or refresh the current-period official class master
+        run: |
+          set -euo pipefail
+          export TARGET_DATE="$(TZ=Asia/Tokyo date +%F)"
+          export CLASS_MASTER_TMP="$RUNNER_TEMP/racer_classes.json"
+          python - <<'PY'
+          import json, os, shutil
+          from datetime import date
+          from pathlib import Path
+          from automation.course_aptitude import class_period_code, refresh_class_cache
+
+          target = date.fromisoformat(os.environ["TARGET_DATE"])
+          expected = class_period_code(target)
+          original = Path("data/player_course_6m/racer_classes.json")
+          temporary = Path(os.environ["CLASS_MASTER_TMP"])
+          try:
+              existing = json.loads(original.read_text(encoding="utf-8"))
+          except (OSError, ValueError):
+              existing = {}
+          def valid(payload):
+              classes = payload.get("classes")
+              return (
+                  payload.get("period") == expected
+                  and isinstance(classes, dict) and len(classes) >= 1000
+                  and payload.get("racer_count") == len(classes)
+                  and all(reg.isdigit() and len(reg) == 4
+                          and grade in {"A1", "A2", "B1", "B2"}
+                          for reg, grade in classes.items())
+              )
+          if valid(existing):
+              shutil.copyfile(original, temporary)
+              print(f"Current official class master already valid: {expected}")
+          else:
+              print(f"Refreshing official class period: {existing.get('period')} -> {expected}")
+              payload = refresh_class_cache(target, temporary)
+              if not valid(payload):
+                  raise ValueError("official_class_master_invalid")
+              print(f"Official class master validated: {expected}, {payload['racer_count']} racers")
+          PY
+          echo "CLASS_MASTER_TMP=$CLASS_MASTER_TMP" >> "$GITHUB_ENV"
+          echo "TARGET_DATE=$TARGET_DATE" >> "$GITHUB_ENV"
+      - name: Publish only the official class master
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          file=data/player_course_6m/racer_classes.json
+          for attempt in 1 2 3 4 5; do
+            test "$TARGET_DATE" = "$(TZ=Asia/Tokyo date +%F)"
+            git fetch origin main
+            git checkout --detach origin/main
+            cp "$CLASS_MASTER_TMP" "$file"
+            git add "$file"
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "data: refresh official racer class master for $TARGET_DATE"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep "$attempt"
+          done
+          exit 1
