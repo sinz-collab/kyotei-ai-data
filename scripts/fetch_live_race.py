@@ -16,6 +16,7 @@ from fetch_original_exhibition import (
     parse_original_exhibition,
     qualify_ashiya_original,
     qualify_karatsu_original,
+    qualify_missing_lap_original,
 )
 from fetch_result import official_result_url, parse_result
 from live_common import atomic_write_json, is_fetch_window, load_json, now_local
@@ -191,9 +192,13 @@ class LiveSourceClient:
                 target["race_no"],
             )
             # Give normal lap data the full hydration window before
-            # accepting a reduced snapshot for these two venues only.
-            if target["venue"] in ("ashiya", "karatsu"):
-                qualify = qualify_ashiya_original if target["venue"] == "ashiya" else qualify_karatsu_original
+            # accepting a reduced snapshot for the supported venues only.
+            if target["venue"] in ("ashiya", "karatsu", "wakamatsu"):
+                qualify = {
+                    "ashiya": qualify_ashiya_original,
+                    "karatsu": qualify_karatsu_original,
+                    "wakamatsu": qualify_missing_lap_original,
+                }[target["venue"]]
                 candidate = qualify(parsed)
                 if attempt == 2 or (candidate["_complete"] and not candidate.get("lap_time_missing")):
                     parsed = candidate

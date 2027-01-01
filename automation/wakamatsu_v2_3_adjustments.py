@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 from wakamatsu_fly_tickets_v1 import apply_wakamatsu_fly_v1
+from wakamatsu_live_guard import reduced_times
 
 
 ENGINE_ID = "wakamatsu_engine_v2.3"
@@ -195,7 +196,10 @@ def _ranked_entries(race: dict[str, Any], kind: str) -> dict[int, dict[str, Any]
     }
 
 
-def _original_ranks(entries: dict[int, dict[str, Any]]) -> dict[int, int]:
+def _original_ranks(entries: dict[int, dict[str, Any]], exhibition=None) -> dict[int, int]:
+    reduced = reduced_times({"entries": list(entries.values())}, {"entries": list((exhibition or {}).values())})
+    if reduced:
+        return {lane: rank for rank, lane in enumerate(sorted(reduced, key=lambda lane: (reduced[lane], lane)), 1)}
     scored = []
     for lane, row in entries.items():
         value = _number(row.get("sum"), None)
@@ -278,7 +282,7 @@ def _strong_attack(
     entry_by_lane: dict[int, int],
 ) -> dict[str, Any]:
     exhibition = _ranked_entries(race, "exhibition")
-    original_ranks = _original_ranks(_ranked_entries(race, "original"))
+    original_ranks = _original_ranks(_ranked_entries(race, "original"), exhibition)
     candidates = []
     for lane in LANES:
         course = entry_by_lane.get(lane, lane)
@@ -327,7 +331,7 @@ def _slit_attack(
     entry_by_lane: dict[int, int],
 ) -> dict[str, Any]:
     exhibition = _ranked_entries(race, "exhibition")
-    original_ranks = _original_ranks(_ranked_entries(race, "original"))
+    original_ranks = _original_ranks(_ranked_entries(race, "original"), _ranked_entries(race, "exhibition"))
     lane1_st_rank = int((exhibition.get(1) or {}).get("start_rank") or 99)
     escape_rate = _escape_rate(race)
     candidates = []
@@ -391,7 +395,7 @@ def _apply_escape_overweakening_guard(
     """Cap the escapeRateMultiAttack lane-1 win penalty at four points."""
     escape = (prediction.get("diagnostics") or {}).get("escapeRateMultiAttack") or {}
     exhibition = _ranked_entries(race, "exhibition")
-    original_ranks = _original_ranks(_ranked_entries(race, "original"))
+    original_ranks = _original_ranks(_ranked_entries(race, "original"), _ranked_entries(race, "exhibition"))
     course1_delta = float(_number(escape.get("course1_win_delta"), 0.0) or 0.0) * 100.0
     checks = {
         "escapeRateMultiAttackActive": bool(escape.get("active")),
@@ -449,7 +453,7 @@ def _apply_attack_link_corrections(
 ) -> dict[str, Any]:
     """Apply the bounded course-3/course-4 second/third-place links."""
     by_course = {course: lane for lane, course in entry_by_lane.items()}
-    original_ranks = _original_ranks(_ranked_entries(race, "original"))
+    original_ranks = _original_ranks(_ranked_entries(race, "original"), _ranked_entries(race, "exhibition"))
     scenarios = prediction.get("scenarios") or {}
     water_type = str((prediction.get("raceContext") or {}).get("water_type") or "")
     audits: dict[str, Any] = {}
@@ -1032,6 +1036,8 @@ def apply_v23_to_payload(payload: dict[str, Any]) -> dict[str, Any]:
             final["diagnostics"]["attackLinkCorrections"] = _apply_attack_link_corrections(
                 race, final, entry_by_lane, strong, slit
             )
+            if reduced_times({"entries": list(_ranked_entries(race, "original").values())}, {"entries": list(_ranked_entries(race, "exhibition").values())}):
+                final["diagnostics"]["originalLapFallback"] = {"applied": True, "measuredInputs": ["exhibition_time", "turn_time", "straight_time"], "lapImputed": False}
             final["diagnostics"]["oddsUsedForPrediction"] = False
             final["diagnostics"]["actualEntryAppliedBeforeBase"] = True
             _classify_full_reflection(final)

@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from publish_wakamatsu_v3 import mark_live_v3_unavailable, publish_v3
+from wakamatsu_live_guard import LIVE_KINDS, missing_lap, raw_live_root, read_wrapper, reduced_live_eligible
 
 from wakamatsu_v2_3_adjustments import ENGINE_ID, ENGINE_VERSION
 from wakamatsu_fly_tickets_v1 import (
@@ -49,7 +50,10 @@ def is_complete_live_file(path: Path) -> bool:
 
 
 def complete_live_races(data_root: Path, target_date: str) -> list[int]:
-    live_root = data_root / "live" / target_date / "wakamatsu"
+    # Match the actual source used by merge_live_files (including VPS raw data).
+    live_root = raw_live_root(data_root) / target_date / "wakamatsu"
+    dated = read_wrapper(data_root / "venues" / "wakamatsu" / f"{target_date.replace('-', '')}.json")
+    deadlines = {race.get("race"): race.get("deadline") for race in dated.get("races") or []}
     if not live_root.is_dir():
         return []
     races = []
@@ -61,6 +65,11 @@ def complete_live_races(data_root: Path, target_date: str) -> list[int]:
             is_complete_live_file(race_dir / filename)
             for filename in ("direct.json", "exhibition.json", "original_exhibition.json")
         ):
+            documents = {name: read_wrapper(race_dir / f"{name}.json") for name in LIVE_KINDS}
+            if missing_lap(documents["original_exhibition"].get("data") or {}) and not reduced_live_eligible(
+                documents, target_date, deadlines.get(race_no), race_no,
+            ):
+                continue
             races.append(race_no)
     return sorted(races)
 

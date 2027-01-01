@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 from copy import deepcopy
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import json
 from pathlib import Path
 
@@ -30,7 +32,23 @@ def apply_wakamatsu_v2_3(payload: dict, target_date: str) -> dict:
     finally:
         v22.ENGINE_ID = previous_id
         v22.ENGINE_VERSION = previous_version
-    return apply_v23_to_payload(generated)
+    result = apply_v23_to_payload(generated)
+    # Do not retroactively promote or recalculate any cutoff-blocked race.
+    original = {race.get("race"): race for race in payload.get("races") or []}
+    for race in result.get("races") or []:
+        blocked = race.pop("_wakamatsu_reduced_live_blocked", False)
+        if race.pop("_wakamatsu_reduced_live_eligible", False):
+            cutoff = datetime.fromisoformat(f"{target_date}T{race['deadline']}").replace(tzinfo=ZoneInfo("Asia/Tokyo"))
+            blocked = blocked or datetime.now(cutoff.tzinfo) >= cutoff
+        if blocked:
+            saved = original[race.get("race")]
+            for key in ("predictionPre", "predictionFinal", "prediction"):
+                if key in saved:
+                    race[key] = deepcopy(saved[key])
+                else:
+                    race.pop(key, None)
+            result["preds"][str(race["race"])] = race.get("prediction")
+    return result
 
 
 def main() -> int:

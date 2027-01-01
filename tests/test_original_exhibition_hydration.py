@@ -18,7 +18,7 @@ class OriginalExhibitionHydrationTests(unittest.IsolatedAsyncioTestCase):
         page.wait_for_timeout = AsyncMock()
         client = LiveSourceClient(None, {}, Mock(), Mock())
         incomplete = {"entries": [], "_published": False, "_complete": False}
-        complete = {"entries": [{"lane": lane} for lane in range(1, 7)], "_published": True, "_complete": True}
+        complete = {"entries": [{"lane": lane, "lap_time": 36.8, "turn_time": 5.6, "straight_time": 6.0} for lane in range(1, 7)], "_published": True, "_complete": True}
         with patch("fetch_live_race.parse_original_exhibition", side_effect=[incomplete, complete]) as parser:
             result = await client._read_original_exhibition(page, {"race_no": 4, "venue": "wakamatsu"})
         self.assertIs(result, complete)

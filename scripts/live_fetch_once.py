@@ -930,13 +930,23 @@ async def apply_wakamatsu_live_prediction(
     target: dict[str, Any],
     fetch_result: dict[str, Any],
     logger: Any,
+    race_dir: Path | None = None,
 ) -> None:
     if target.get("venue") != "wakamatsu" or fetch_result.get("error"):
         return
 
     items = fetch_result.get("items") or {}
     required = ("direct", "exhibition", "original_exhibition")
-    if not all(
+    if race_dir is not None:
+        if not any(name in items for name in required):
+            return
+        try:
+            saved = {name: json.loads((race_dir / f"{name}.json").read_text(encoding="utf-8")) for name in required}
+        except (OSError, ValueError):
+            return
+        if not all(doc.get("complete") is True and doc.get("status") == "complete" for doc in saved.values()):
+            return
+    elif not all(
         (items.get(name) or {}).get("complete") is True
         and (items.get(name) or {}).get("status") == "complete"
         for name in required
@@ -1397,7 +1407,7 @@ async def run_once(
                                             result["prediction_changed"] = True
                                         await apply_ashiya_live_data(target, race_dir, result, logger)
                                         await apply_toda_live_prediction(target, race_dir, result, logger)
-                                        await apply_wakamatsu_live_prediction(target, result, logger)
+                                        await apply_wakamatsu_live_prediction(target, result, logger, race_dir)
                                         await apply_biwako_live_prediction(target, race_dir, result, logger)
                                         await apply_fukuoka_live_prediction(target, race_dir, result, logger)
                                         await apply_omura_live_prediction(target, race_dir, result, logger)

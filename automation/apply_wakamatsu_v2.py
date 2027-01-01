@@ -30,6 +30,9 @@ from wakamatsu_v2_1_adjustments import (
     apply_v21_adjustments,
 )
 from wakamatsu_fly_tickets_v1 import apply_wakamatsu_fly_v1
+from wakamatsu_live_guard import (
+    LIVE_KINDS, missing_lap, raw_live_root, read_wrapper, reduced_live_eligible, reduced_times,
+)
 from wakamatsu_motor_power_v02 import (
     calculate_motor_power_v02,
     selected_model as selected_motor_power_model,
@@ -136,9 +139,7 @@ def merge_live_files(
     data_root: Path,
 ) -> dict:
     # Live collector stores raw files outside the publisher repository.
-    vps_live_root = Path("/opt/sinz-edge/data/live")
-    repo_live_root = data_root / "live"
-    base_live_root = vps_live_root if vps_live_root.exists() else repo_live_root
+    base_live_root = raw_live_root(data_root)
     live_root = base_live_root / target_date / "wakamatsu"
 
     for race in payload.get("races") or []:
@@ -156,7 +157,22 @@ def merge_live_files(
             "result": race_dir / "result.json",
         }
 
+        documents = {kind: read_wrapper(files[kind]) for kind in LIVE_KINDS}
+        original_data = documents["original_exhibition"].get("data") or {}
+        blocked = bool(missing_lap(original_data) and not reduced_live_eligible(
+            documents, target_date, race.get("deadline"), race_no,
+        ))
+        race.pop("_wakamatsu_reduced_live_eligible", None)
+        if blocked:
+            race["_wakamatsu_reduced_live_blocked"] = True
+        else:
+            race.pop("_wakamatsu_reduced_live_blocked", None)
+            if missing_lap(original_data):
+                race["_wakamatsu_reduced_live_eligible"] = True
+
         for kind, file_path in files.items():
+            if blocked and kind in LIVE_KINDS:
+                continue
             if not file_path.is_file():
                 continue
 
@@ -289,6 +305,8 @@ def entries_from_live(race: dict, kind: str) -> list[dict]:
 
 def final_inputs_ready(race: dict) -> tuple[bool, list[str]]:
     missing: list[str] = []
+    if race.get("_wakamatsu_reduced_live_blocked"):
+        missing.append("reduced_live_not_eligible")
 
     exhibition = entries_from_live(race, "exhibition")
 
@@ -365,14 +383,15 @@ def lower_is_better_scores(
     }
 
 
-def original_scores(index: dict[int, dict]) -> dict[int, float]:
+def original_scores(index: dict[int, dict], *, reduced=False) -> dict[int, float]:
     components = []
     for keys in (
         ("lap_time", "lap"),
         ("turn_time", "turn"),
         ("straight_time", "straight"),
     ):
-        components.append(lower_is_better_scores(index, keys))
+        # A partially missing lap must not give only some lanes a lap bonus.
+        components.append({lane: 0.0 for lane in LANES} if reduced and keys[0] == "lap_time" else lower_is_better_scores(index, keys))
     return {
         lane: round(sum(component[lane] for component in components) / len(components), 6)
         for lane in LANES
@@ -537,7 +556,8 @@ def build_engine_input(
         exhibition,
         ("exhibition_time", "display_time", "time"),
     )
-    original_score_map = original_scores(original)
+    reduced = reduced_times({"entries": list(original.values())}, {"entries": list(exhibition.values())})
+    original_score_map = original_scores(original, reduced=bool(reduced))
 
     unresolved = []
     boats = []
@@ -578,7 +598,9 @@ def build_engine_input(
                 "season_runs": meeting_runs(racer),
                 "exhibition_score": exhibition_scores.get(lane, 0.0),
                 "original_exhibition_score": original_score_map.get(lane, 0.0),
-                "original_exhibition": first_present(
+                # Keep the usual lap/SUM path unchanged. For a reduced snapshot,
+                # compare the measured three-item sum internally (never store it as lap).
+                "original_exhibition": reduced.get(lane) if reduced else first_present(
                     original_entry,
                     "sum",
                     "original_sum",
