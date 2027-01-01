@@ -167,16 +167,29 @@ def _prepared_features(race):
             "history_available": history_available,
         }
         prepared.append(values)
+    if race.get("ashiya_lap_time_missing") is True:
+        # Use a centered, dimensionless substitute, not an invented lap time.
+        # The same scale is used for every lane to keep comparisons consistent.
+        keys = ("ex", "straight", "turn")
+        scales = (.15, .15, .3)
+        if all(row[key] is not None and row[key] > 0 for row in prepared for key in keys):
+            means = [_mean([row[key] for row in prepared]) for key in keys]
+            for row in prepared:
+                row["lap_proxy"] = _mean([
+                    _clip((mean - row[key]) / scale, -2, 2)
+                    for key, scale, mean in zip(keys, scales, means)
+                ])
     return prepared, None
 
 
 def _strength_vectors(prepared):
-    required = ("nat", "local", "motor", "boat", "ex", "st", "lap", "straight", "turn")
+    reduced = all("lap_proxy" in row for row in prepared)
+    required = ("nat", "local", "motor", "boat", "ex", "st", "straight", "turn") + (() if reduced else ("lap",))
     if any(not row["history_available"] or any(row[key] is None for key in required) for row in prepared):
         return None, "strength_features_incomplete"
     strengths = [row["nat"] for row in prepared]
     starts = [row["st"] for row in prepared]
-    laps = [row["lap"] for row in prepared]
+    laps = [] if reduced else [row["lap"] for row in prepared]
     straights = [row["straight"] for row in prepared]
     turns = [row["turn"] for row in prepared]
     vectors = []
@@ -190,7 +203,7 @@ def _strength_vectors(prepared):
             (row["motor"] - 35) / 20,
             (row["boat"] - 35) / 20,
             (6.8 - row["ex"]) / .15,
-            (_mean(laps) - row["lap"]) / .6,
+            row["lap_proxy"] if reduced else (_mean(laps) - row["lap"]) / .6,
             (_mean(straights) - row["straight"]) / .15,
             (_mean(turns) - row["turn"]) / .3,
             (_mean(starts) - row["st"]) / .15,
@@ -218,7 +231,8 @@ def _normal_safe2(result, prepared, probabilities):
     original = [_combo(ticket) for ticket in original_objects]
     if len(set(original)) != 10 or any(not _valid_combo(ticket) for ticket in original):
         return False, "ticket_groups_invalid", 0
-    required = ("nat", "motor", "lap", "turn", "straight", "st")
+    reduced = all("lap_proxy" in row for row in prepared)
+    required = ("nat", "motor", "turn", "straight", "st") + (() if reduced else ("lap",))
     if any(not row["history_available"] or any(row[key] is None for key in required) for row in prepared):
         return False, "safe2_features_incomplete", 0
     ability = {}
@@ -226,7 +240,7 @@ def _normal_safe2(result, prepared, probabilities):
     # Reconstruct the exact seven safe2 inputs from the shared prepared rows.
     base_rows = []
     for row in prepared:
-        base_rows.append([row["nat"], row["motor"], row["lap"], row["turn"], row["straight"], row["st"], 3.5 - row["normal_form"]])
+        base_rows.append([row["nat"], row["motor"], (-.5 * row["lap_proxy"] if reduced else row["lap"]), row["turn"], row["straight"], row["st"], 3.5 - row["normal_form"]])
     means = [_mean([row[column] for row in base_rows]) for column in range(7)]
     for index, row in enumerate(base_rows, 1):
         z = [_clip((row[column] - means[column]) / normal_scale[column], -2, 2) for column in range(7)]
@@ -311,7 +325,10 @@ def _display_features(prepared):
         return _clip(_mean(values[1:]) - values[0], -.7, .7)
     exhibition = [difference("ex") / .2, difference("st") / .2]
     original_keys = ("lap", "straight", "turn")
-    if any(row[key] is None for row in prepared for key in original_keys):
+    if all("lap_proxy" in row for row in prepared):
+        proxy = prepared[0]["lap_proxy"] - _mean([row["lap_proxy"] for row in prepared[1:]])
+        original = [_clip(proxy, -2, 2), difference("straight") / .25, difference("turn") / .5]
+    elif any(row[key] is None for row in prepared for key in original_keys):
         original = [0.0, 0.0, 0.0]
     else:
         original = [difference("lap") / .8, difference("straight") / .25, difference("turn") / .5]
@@ -343,6 +360,12 @@ def apply_ashiya_live_v42(result, race):
     }
     probabilities = _win_probabilities(output)
     prepared, base_reason = _prepared_features(race)
+    if prepared and all("lap_proxy" in row for row in prepared):
+        integration["lapMetric"] = {
+            "status": "substitute",
+            "source": ["exhibition_time", "straight_time", "turn_time"],
+            "method": "mean_centered_scaled_signal",
+        }
     if probabilities is None:
         base_reason = "base_probabilities_invalid"
     if base_reason:

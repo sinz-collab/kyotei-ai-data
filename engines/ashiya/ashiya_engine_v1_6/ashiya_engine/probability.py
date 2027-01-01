@@ -111,7 +111,7 @@ def _field_quality(racers, rank_keys, value_keys):
     return out
 
 
-def _exhibition_scores(racers):
+def _exhibition_scores(racers, lap_time_missing=False):
     """Position-specific exhibition quality without an ST-only boost."""
     timing=_field_quality(racers,('exhibition_rank',),('exhibition_time',))
     lap=_field_quality(racers,('lap_rank','original_lap_rank'),('lap_time','sum_lap'))
@@ -120,6 +120,15 @@ def _exhibition_scores(racers):
     total=_field_quality(racers,('sum_rank','original_sum_rank'),('sum',))
     out=[]
     for i in range(len(racers)):
+        if lap_time_missing:
+            # Re-normalize only existing measured-metric weights. No
+            # synthetic lap or incompatible SUM is used.
+            out.append({
+                'win':(0.24*timing[i]+0.14*turn[i]+0.20*straight[i])/0.58,
+                'second':(0.18*timing[i]+0.24*turn[i]+0.14*straight[i])/0.56,
+                'third':(0.12*timing[i]+0.28*turn[i]+0.12*straight[i])/0.52,
+            })
+            continue
         out.append({
             'win':0.24*timing[i]+0.18*lap[i]+0.14*turn[i]+0.20*straight[i]+0.24*total[i],
             'second':0.18*timing[i]+0.22*lap[i]+0.24*turn[i]+0.14*straight[i]+0.22*total[i],
@@ -130,7 +139,7 @@ def _exhibition_scores(racers):
 def apply_day_adjustment(probs, racers, race):
     profile=day_profile(race)
     out={k:list(v) for k,v in probs.items()}
-    motor=[]; season=[]; same_course=[]; exhibit=_exhibition_scores(racers); sum_difference=[]
+    motor=[]; season=[]; same_course=[]; exhibit=_exhibition_scores(racers, race.get("ashiya_lap_time_missing") is True); sum_difference=[]
     for r in racers:
         course=as_int(r.get('actual_course') or r.get('entry_course'),as_int(r.get('lane'),1))
         m2=as_float(r.get('motor_2') or r.get('motor_2_rate'),33.0)/100
@@ -139,7 +148,7 @@ def apply_day_adjustment(probs, racers, race):
         ss,sc,rel=_season_components(r,course)
         season.append(0.5+(ss-0.5)*rel)
         same_course.append(0.5+(sc-0.5)*rel)
-        sum_difference.append(max(-1.0,min(1.0,as_float(r.get('sum_difference'),0.0)/0.40)))
+        sum_difference.append(0.0 if race.get("ashiya_lap_time_missing") is True else max(-1.0,min(1.0,as_float(r.get('sum_difference'),0.0)/0.40)))
     # Convert component quality around neutral 0.5 into bounded multipliers.
     for i in range(len(racers)):
         common=(profile['motor']*(motor[i]-0.5)+profile['season']*(season[i]-0.5)+profile['season_course']*(same_course[i]-0.5))

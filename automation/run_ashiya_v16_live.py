@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from copy import deepcopy
 from pathlib import Path
 
@@ -297,6 +298,29 @@ def main() -> int:
         race,
     )
 
+    # Reduced LIVE snapshots keep raw lap data missing; only the
+    # Ashiya scoring layer substitutes the three measured metrics.
+    reduced_original = live["original"].get("lap_time_missing") is True
+    if reduced_original:
+        merged["ashiya_lap_time_missing"] = True
+        source_rows = {int(row["lane"]): row for row in live["original"]["entries"]}
+        exhibition_rows = {int(row["lane"]): row for row in live["exhibition"]["entries"]}
+        for racer in merged["racers"]:
+            lane = int(racer["lane"])
+            source = source_rows[lane]
+            exhibition = exhibition_rows[lane]
+            for value in (source.get("straight_time"), source.get("turn_time"), exhibition.get("exhibition_time")):
+                try:
+                    valid = math.isfinite(float(value)) and float(value) > 0
+                except (ValueError, TypeError):
+                    valid = False
+                if not valid:
+                    raise RuntimeError(f"ashiya_lap_substitute_input_invalid:{lane}")
+            # The merge helper ignores None; explicitly clear stale raw data.
+            racer["lap_time"] = source.get("lap_time")
+            for key in ("lap_rank", "original_lap_rank", "sum", "sum_rank", "original_sum_rank", "sum_lap", "sum_exhibition", "sum_difference"):
+                racer.pop(key, None)
+
     engine = AshiyaEngine(
         MODELS_DIR,
         PLAYER_DB_DIR,
@@ -351,6 +375,9 @@ def main() -> int:
             "芦屋v5.1で再精査済み"
         ),
     }
+
+    if reduced_original:
+        stage["statusText"] += "（一周欠損：直線・回り足・展示で代替評価）"
 
     flow = {
         "baseLabel": "直前前エンジン予想",
