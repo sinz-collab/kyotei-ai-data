@@ -24,7 +24,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with: {fetch-depth: 0}
+        with:
+          ref: main
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /automation/course_aptitude.py
+            /data/player_course_6m/racer_classes.json
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: Install official archive reader
@@ -78,12 +84,127 @@ jobs:
           file=data/player_course_6m/racer_classes.json
           for attempt in 1 2 3 4 5; do
             test "$TARGET_DATE" = "$(TZ=Asia/Tokyo date +%F)"
-            git fetch origin main
+            git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
             git checkout --detach origin/main
             cp "$CLASS_MASTER_TMP" "$file"
             git add "$file"
             if git diff --cached --quiet; then exit 0; fi
             git commit -m "data: refresh official racer class master for $TARGET_DATE"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep "$attempt"
+          done
+          exit 1
+
+  repair-today-display:
+    needs: refresh
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Limit one-time recovery to January 1 JST
+        id: scope
+        run: |
+          if [ "$(TZ=Asia/Tokyo date +%F)" = "2027-01-01" ]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.scope.outputs.active == 'true'
+        with:
+          ref: main
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /automation/course_aptitude.py
+            /data/manifest.json
+            /data/player_course_6m/player_course_6m.sqlite
+            /data/player_course_6m/racer_classes.json
+            /data/venues/*/20270101.json
+            /data/venues/*/latest.json
+      - uses: actions/setup-python@v5
+        if: steps.scope.outputs.active == 'true'
+        with: {python-version: "3.12"}
+      - name: Recover only the existing course display metadata
+        if: steps.scope.outputs.active == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          cat > "$RUNNER_TEMP/repair_course_display.py" <<'PY'
+          import copy, json, re, sys
+          from datetime import date
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd()))
+          from automation.course_aptitude import CourseAptitudeEvaluator, class_period_code
+
+          target = date(2027, 1, 1)
+          base = Path("data")
+          master = json.loads((base / "player_course_6m/racer_classes.json").read_text())
+          if master.get("period") != class_period_code(target) or len(master.get("classes", {})) < 1000:
+              raise RuntimeError("current_official_class_master_missing")
+          evaluator = CourseAptitudeEvaluator.from_files(target, refresh_classes=False)
+          if evaluator.class_error or not evaluator.rows:
+              raise RuntimeError("required_official_data_missing")
+          as_of = evaluator.metadata.get("rolling_as_of")
+          if not as_of or date.fromisoformat(as_of) >= target:
+              raise RuntimeError("historical_source_date_invalid")
+          manifest = json.loads((base / "manifest.json").read_text())
+          if manifest.get("date") != target.isoformat():
+              raise RuntimeError("manifest_date_mismatch")
+
+          def without_course_metadata(payload):
+              result = copy.deepcopy(payload)
+              result.get("sourceStatus", {}).pop("course_6m", None)
+              for race in result.get("races", []):
+                  for key in ("racers", "entries"):
+                      for row in race.get(key, []):
+                          if isinstance(row, dict):
+                              row.pop("recent_course_6m", None)
+                              row.pop("recent_course_6m_by_course", None)
+              return result
+
+          updates = []
+          for venue in manifest["venues"]:
+              if not venue.get("open"):
+                  continue
+              slug = venue.get("slug", "")
+              if not re.fullmatch(r"[a-z]+", slug):
+                  raise RuntimeError("invalid_venue_slug")
+              for filename in ("20270101.json", "latest.json"):
+                  path = base / "venues" / slug / filename
+                  payload = json.loads(path.read_text(encoding="utf-8"))
+                  if payload.get("date") != target.isoformat():
+                      if filename == "latest.json":
+                          continue
+                      raise RuntimeError(f"unexpected_date:{path}")
+                  status = payload.get("sourceStatus", {}).get("course_6m", {})
+                  if not str(status.get("class_error") or "").startswith("class_master_unavailable"):
+                      if status.get("status") == "loaded":
+                          print(f"Already valid: {path}")
+                          continue
+                      raise RuntimeError(f"unexpected_course_state:{path}")
+                  if status.get("as_of") != as_of:
+                      raise RuntimeError(f"course_source_date_changed:{path}")
+                  original = without_course_metadata(payload)
+                  counts = evaluator.enrich_payload(payload)
+                  if without_course_metadata(payload) != original:
+                      raise RuntimeError(f"unexpected_non_display_change:{path}")
+                  if not counts["available"] or payload["sourceStatus"]["course_6m"]["class_error"]:
+                      raise RuntimeError(f"course_display_not_recovered:{path}")
+                  updates.append((path, payload))
+                  print(f"{slug}/{filename}: {counts}")
+          for path, payload in updates:
+              path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+          print(f"Validated {len(updates)} current-date files; non-course fields unchanged.")
+          PY
+          for attempt in 1 2 3 4 5; do
+            test "$(TZ=Asia/Tokyo date +%F)" = "2027-01-01"
+            git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+            git checkout --detach origin/main
+            python "$RUNNER_TEMP/repair_course_display.py"
+            git add -u -- data/venues
+            if git diff --cached --quiet; then exit 0; fi
+            git diff --cached --name-only
+            git commit -m "data: recover January 1 course display metadata only"
             if git push origin HEAD:main; then exit 0; fi
             sleep "$attempt"
           done
