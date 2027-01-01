@@ -15,6 +15,7 @@ from fetch_original_exhibition import (
     parse_kiryu_original_exhibition,
     parse_original_exhibition,
     qualify_ashiya_original,
+    qualify_karatsu_original,
 )
 from fetch_result import official_result_url, parse_result
 from live_common import atomic_write_json, is_fetch_window, load_json, now_local
@@ -107,7 +108,7 @@ def save_document(
                 and (
                     document.get("complete") is not True
                     or (
-                        target["venue"] == "ashiya"
+                        target["venue"] in ("ashiya", "karatsu")
                         and item_type == "original_exhibition"
                         and document["data"].get("lap_time_missing") is True
                         and not previous_data.get("lap_time_missing")
@@ -189,10 +190,11 @@ class LiveSourceClient:
                 await page.content(), await page.locator("body").inner_text(),
                 target["race_no"],
             )
-            # Give Ashiya's normal lap data the full hydration window
-            # before accepting an otherwise complete reduced snapshot.
-            if target["venue"] == "ashiya":
-                candidate = qualify_ashiya_original(parsed)
+            # Give normal lap data the full hydration window before
+            # accepting a reduced snapshot for these two venues only.
+            if target["venue"] in ("ashiya", "karatsu"):
+                qualify = qualify_ashiya_original if target["venue"] == "ashiya" else qualify_karatsu_original
+                candidate = qualify(parsed)
                 if attempt == 2 or (candidate["_complete"] and not candidate.get("lap_time_missing")):
                     parsed = candidate
                     break

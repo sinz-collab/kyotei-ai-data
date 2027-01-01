@@ -71,8 +71,8 @@ def _positive_time(value: Any) -> bool:
     return math.isfinite(number) and number > 0
 
 
-def qualify_ashiya_original(parsed: dict[str, Any]) -> dict[str, Any]:
-    """Ashiya can finish collecting without a lap measurement.
+def qualify_missing_lap_original(parsed: dict[str, Any]) -> dict[str, Any]:
+    """A venue with a supported fallback can finish collecting without a lap measurement.
 
     Never fabricate a lap or retain incompatible SUM columns. Keep raw
     missing values and distinguish a usable reduced snapshot from full data.
@@ -102,6 +102,14 @@ def qualify_ashiya_original(parsed: dict[str, Any]) -> dict[str, Any]:
         "_published": True,
         "_complete": True,
     }
+
+
+def qualify_ashiya_original(parsed: dict[str, Any]) -> dict[str, Any]:
+    return qualify_missing_lap_original(parsed)
+
+
+def qualify_karatsu_original(parsed: dict[str, Any]) -> dict[str, Any]:
+    return qualify_missing_lap_original(parsed)
 
 
 def _kiryu_number(value: str) -> float | None:

@@ -328,6 +328,7 @@ def build_race_input(payload: dict, race: dict) -> tuple[RaceInput, dict[int, di
         tide_phase=str((race.get("tide") or {}).get("phase") or "unknown"),
         day_no=day_no(race, payload),
         same_day_water_bias=same_day_water_bias(payload, race_no),
+        lap_time_missing=((race.get("live") or {}).get("original") or {}).get("lap_time_missing") is True,
     ), ex_map, org_map
 
 

@@ -288,6 +288,16 @@ async def apply_karatsu_live_prediction(
     ):
         return False
 
+    # Reduced LIVE data must not trigger a new final prediction after closing.
+    if (saved["original_exhibition"].get("data") or {}).get("lap_time_missing") is True:
+        try:
+            from zoneinfo import ZoneInfo
+            cutoff = datetime.fromisoformat(f"{target['date']}T{target['deadline']}:00").replace(tzinfo=ZoneInfo("Asia/Tokyo"))
+            if datetime.now(cutoff.tzinfo) >= cutoff:
+                return False
+        except (KeyError, TypeError, ValueError):
+            return False
+
     process = await asyncio.create_subprocess_exec(
         sys.executable,
         str(KARATSU_LIVE_RUNNER),

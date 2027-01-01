@@ -1,6 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from itertools import permutations
+from math import isfinite
 from typing import Dict, List, Optional, Sequence
 
 @dataclass
@@ -45,6 +46,7 @@ class RaceInput:
     tide_phase: str = "unknown"
     day_no: int = 1
     same_day_water_bias: Dict[int, float] = field(default_factory=dict)
+    lap_time_missing: bool = False
 
 @dataclass
 class Scenario:
@@ -76,6 +78,11 @@ class KaratsuScenarioEngine:
         if len(racers) != 6:
             raise ValueError("Exactly six active racers are required.")
         diagnostics: List[str] = []
+        if race.lap_time_missing:
+            metrics = ("exhibition_time", "turn_time", "straight_time")
+            if not all(getattr(r,k) is not None and isfinite(getattr(r,k)) and getattr(r,k)>0 for r in racers for k in metrics):
+                raise ValueError("Karatsu missing-lap fallback requires six measured rows")
+            diagnostics.append("lap_missing:three_measured_metric_rank_substitute")
         lanes_by_course = [r.lane for r in sorted(racers, key=lambda x: x.actual_course)]
         entry_changed = lanes_by_course != [1,2,3,4,5,6]
         if entry_changed:
@@ -126,10 +133,19 @@ class KaratsuScenarioEngine:
             return {"player":.21,"machine":.14,"live":.13,"season":.35,"course":.17}
         return {"player":.24,"machine":.19,"live":.17,"season":.23,"course":.17}
 
+    def _lap_rank(self, r, racers, race):
+        if not race.lap_time_missing:
+            return self._rank_value(r.lap_time,racers,"lap_time")
+        # Existing state weights, renormalized over the three actual
+        # measurements. This is a dimensionless score, never a lap time.
+        return (0.45*self._rank_value(r.exhibition_time,racers,"exhibition_time")
+                +0.20*self._rank_value(r.turn_time,racers,"turn_time")
+                +0.10*self._rank_value(r.straight_time,racers,"straight_time"))/0.75
+
     def _state(self, r: RacerInput, racers: Sequence[RacerInput], race: RaceInput) -> float:
         machine = 0.55*self._scale(r.motor_3,30,70)+0.25*self._scale(r.motor_2,15,50)+0.20*self._scale(r.boat_3,30,70)
         live = (0.45*self._rank_value(r.exhibition_time,racers,"exhibition_time")+
-                0.25*self._rank_value(r.lap_time,racers,"lap_time")+
+                0.25*self._lap_rank(r,racers,race)+
                 0.20*self._rank_value(r.turn_time,racers,"turn_time")+
                 0.10*self._rank_value(r.straight_time,racers,"straight_time"))
         season = self._clip((r.season_score+1)/2,0,1)
@@ -149,14 +165,14 @@ class KaratsuScenarioEngine:
         player=.65*self._scale(r.nat_win,2,8)+.35*self._scale(r.nat_top3,15,85)
         local=.55*self._scale(r.local_win,1,8)+.45*self._scale(r.local_top3,5,85)
         machine=.45*self._scale(r.motor_2,15,50)+.25*self._scale(r.motor_3,30,70)+.20*self._scale(r.boat_2,15,50)+.10*self._scale(r.boat_3,30,70)
-        live=.62*self._rank_value(r.exhibition_time,racers,"exhibition_time")+.38*self._rank_value(r.lap_time,racers,"lap_time")
+        live=.62*self._rank_value(r.exhibition_time,racers,"exhibition_time")+.38*self._lap_rank(r,racers,race)
         season=self._clip((r.season_score+1)/2,0,1)
         cls=self.CLASS_BASE.get(r.class_rank,.47)
         player_mix=.78*(.72*player+.28*local)+.22*cls
         return max(.01,w["player"]*player_mix+w["machine"]*machine+w["live"]*live+w["season"]*season+w["course"]*self._course_prior(r.actual_course))
 
     def _attack_strength(self,r,racers,race,base):
-        score=base+.11*self._rank_value(r.exhibition_time,racers,"exhibition_time")+.07*self._rank_value(r.straight_time,racers,"straight_time")+.07*self._rank_value(r.turn_time,racers,"turn_time")+.05*self._rank_value(r.lap_time,racers,"lap_time")
+        score=base+.11*self._rank_value(r.exhibition_time,racers,"exhibition_time")+.07*self._rank_value(r.straight_time,racers,"straight_time")+.07*self._rank_value(r.turn_time,racers,"turn_time")+.05*self._lap_rank(r,racers,race)
         if r.exhibition_st is not None: score+=.012*self._rank_value(r.exhibition_st,racers,"exhibition_st")
         score+={1:.06,3:.08,4:.13,5:.06}.get(r.actual_course,0)
         if race.wind_speed>=4 or race.wave_height>=4: score+=-.07 if r.actual_course==1 else (.04 if r.actual_course in (2,3,4,5) else 0)
@@ -173,7 +189,7 @@ class KaratsuScenarioEngine:
         return max(.01,score*f2*(.96+.08*state))
 
     def _remain_strength(self,r,racers,race,base):
-        score=base+.10*self._rank_value(r.lap_time,racers,"lap_time")+.08*self._rank_value(r.turn_time,racers,"turn_time")+.04*self._rank_value(r.straight_time,racers,"straight_time")
+        score=base+.10*self._lap_rank(r,racers,race)+.08*self._rank_value(r.turn_time,racers,"turn_time")+.04*self._rank_value(r.straight_time,racers,"straight_time")
         score+=.10 if r.actual_course<=3 else 0
         score+=.08*self._scale(r.motor_3,30,70)+.04*self._scale(r.boat_3,30,70)
         _,_,f3=self._class_position_multiplier(r,racers,race)

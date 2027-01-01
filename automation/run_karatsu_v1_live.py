@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from apply_karatsu_v1 import ENGINE_ID, atomic_write_json, site_prediction
 
@@ -45,7 +47,37 @@ def complete_live_documents(race_dir: Path) -> dict[str, dict] | None:
         return None
     if not six_lanes(documents["original_exhibition"]["data"].get("entries") or []):
         return None
+    original = documents["original_exhibition"]["data"]
+    if original.get("lap_time_missing") is True:
+        def positive(value):
+            try:
+                n = float(value)
+                return math.isfinite(n) and n > 0
+            except (TypeError, ValueError):
+                return False
+        rows = original["entries"]
+        ex_rows = documents["exhibition"]["data"]["entries"]
+        if not any(row.get("lap_time") is None for row in rows):
+            return None
+        if not all(positive(row.get(k)) for row in rows for k in ("turn_time", "straight_time")):
+            return None
+        if not all(positive(row.get("exhibition_time")) for row in ex_rows):
+            return None
     return documents
+
+
+def before_cutoff(documents: dict, target_date: str, race_no: int, deadline: str) -> bool:
+    try:
+        cutoff = datetime.fromisoformat(f"{target_date}T{deadline}:00").replace(tzinfo=ZoneInfo("Asia/Tokyo"))
+        for d in documents.values():
+            if d.get("venue") != "karatsu" or d.get("date") != target_date or int(d.get("race_no")) != race_no or d.get("deadline") != deadline:
+                return False
+            captured = datetime.fromisoformat(str(d.get("fetched_at") or "").replace("Z", "+00:00"))
+            if captured.tzinfo is None or captured >= cutoff or captured.astimezone(cutoff.tzinfo).date().isoformat() != target_date:
+                return False
+        return True
+    except (TypeError, ValueError):
+        return False
 
 
 def probability_map(prediction: dict, position: str) -> dict[str, float]:
@@ -189,6 +221,9 @@ def apply_live_race(payload: dict, race_no: int, documents: dict[str, dict]) -> 
             "fetchedAt": generated_at,
         },
     })
+    if original.get("lap_time_missing") is True:
+        final["predictionStage"]["statusText"] += "（一周欠損：直線・回り足・展示で代替評価）"
+        final["liveInput"]["lapTimeMissing"] = True
     final["probabilityReview"] = probability_review(morning, final)
     append_history(final, morning, previous, generated_at)
 
@@ -213,6 +248,10 @@ def run(target_date: str, race_no: int, data_root: Path, race_dir: Path) -> dict
     documents = complete_live_documents(race_dir)
     if documents is None:
         return {"status": "skipped", "reason": "required_live_data_incomplete", "race": race_no}
+
+    race = next((item for item in payload.get("races") or [] if int(item.get("race") or 0) == race_no), None)
+    if not race or not before_cutoff(documents, target_date, race_no, str(race.get("deadline") or "")):
+        return {"status": "skipped", "reason": "live_input_cutoff_or_identity_invalid", "race": race_no}
 
     final = apply_live_race(payload, race_no, documents)
     atomic_write_json(dated_path, payload)
